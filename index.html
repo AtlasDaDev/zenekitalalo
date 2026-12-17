@@ -170,11 +170,6 @@ input::placeholder{color:var(--dim)}
     </div>
   </header>
 
-  <nav class="modes glass" role="tablist" aria-label="Játékmód">
-    <button type="button" role="tab" id="mBasic" class="mode">Alap játék</button>
-    <button type="button" role="tab" id="mList" class="mode">Lejátszási lista</button>
-  </nav>
-
   <section class="duel card glass" id="duel" aria-label="1v1 mód">
     <label class="dtoggle" for="dOn"><span><b>1v1 mód</b><span class="dsub">Két játékos felváltva kapja a dalokat</span></span>
       <input type="checkbox" id="dOn" role="switch"><span class="sw" aria-hidden="true"></span></label>
@@ -186,6 +181,12 @@ input::placeholder{color:var(--dim)}
       <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><span class="dsub" id="dInfo"></span><button class="btn small" type="button" id="dReset">Új meccs</button></div>
     </div>
   </section>
+
+  <nav class="modes glass" role="tablist" aria-label="Játékmód">
+    <button type="button" role="tab" id="mBasic" class="mode">Alap játék</button>
+    <button type="button" role="tab" id="mList" class="mode">Lejátszási lista</button>
+  </nav>
+
 
   <section class="panel" id="game" aria-label="Játék">
     <div class="plbox card glass" id="plbox" hidden>
@@ -235,7 +236,7 @@ input::placeholder{color:var(--dim)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 20</p>
+    <p class="hint" style="font-size:.72rem">Verzió 21</p>
   </section>
 </div>
 
