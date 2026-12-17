@@ -64,7 +64,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 .slots li.right .t{color:var(--good);font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .guess{flex:1 1 220px;min-width:0;position:relative}
-.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:min(320px,45vh);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .sugg button{display:flex;flex-direction:column;width:100%;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer;gap:1px}
 .sugg button:last-child{border-bottom:0}
 .sugg button .tr{font-weight:600;overflow-wrap:anywhere}
@@ -127,7 +127,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 5 · javaslatokkal</p>
+    <p class="hint" style="font-size:.75rem">Verzió 6 · görgethető javaslatok</p>
   </section>
 </div>
 
@@ -361,7 +361,7 @@ function drawSugg(state){
     const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.id='sg'+i;
     b.setAttribute('aria-selected',String(i===sIdx));
     b.innerHTML='<span class="tr">'+esc(it.track)+'</span>'+(it.artist?'<span class="ar">'+esc(it.artist)+'</span>':'');
-    b.addEventListener('pointerdown',e=>{e.preventDefault();choose(i)});
+    b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>choose(i));
     box.appendChild(b);
   });
   box.hidden=!state&&!sItems.length;$('guess').setAttribute('aria-expanded',String(!box.hidden));
@@ -382,13 +382,13 @@ async function fromItunes(q){
   for(const x of j.results||[]){
     const tr=(x.trackName||'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim(), ar=x.artistName||'';
     const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
-    out.push({track:tr,artist:ar});if(out.length>=7)break;
+    out.push({track:tr,artist:ar});if(out.length>=15)break;
   }
   return out;
 }
 async function fromYoutube(q){ /* tartalék: a YouTube saját keresési javaslatai */
   const j=await jsonp('https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=hu&q='+encodeURIComponent(q));
-  return (j[1]||[]).slice(0,7).map(x=>{const t=Array.isArray(x)?x[0]:x;const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(t);
+  return (j[1]||[]).slice(0,12).map(x=>{const t=Array.isArray(x)?x[0]:x;const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(t);
     return m?{track:m[2],artist:m[1]}:{track:t,artist:''}});
 }
 async function fromDeezer(q){
@@ -397,7 +397,7 @@ async function fromDeezer(q){
   for(const x of j.data||[]){
     const tr=(x.title_short||x.title||'').trim(), ar=(x.artist&&x.artist.name)||'';
     const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
-    out.push({track:tr,artist:ar});if(out.length>=7)break;
+    out.push({track:tr,artist:ar});if(out.length>=15)break;
   }
   return out;
 }
@@ -418,7 +418,7 @@ $('guess').addEventListener('input',()=>{
   if(q.length<2){sItems=[];hideSugg();return}
   sTimer=setTimeout(()=>fetchSugg(q),220);
 });
-$('guess').addEventListener('blur',()=>setTimeout(hideSugg,150));
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.guess'))hideSugg()});
 $('guess').addEventListener('keydown',e=>{
   if($('sugg').hidden||!sItems.length)return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sIdx=(sIdx+(e.key==='ArrowDown'?1:-1)+sItems.length)%sItems.length;drawSugg('');}
