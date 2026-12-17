@@ -240,7 +240,7 @@ input::placeholder{color:var(--dim)}
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 24</p>
+    <p class="hint" style="font-size:.72rem">Verzió 25</p>
   </section>
 </div>
 
@@ -359,7 +359,10 @@ const dzTrack=x=>({src:'dz',id:'dz'+x.id,dzid:x.id,a:(x.artist&&x.artist.name)||
   art:(x.album&&(x.album.cover_big||x.album.cover_medium))||'',link:x.link||''});
 async function fillPoolDz(){
   const b=buildSearch();
-  const q=b.q.replace(/official video|klip/g,'').replace(/\s+/g,' ').trim()||'hits';
+  const dec=F.d?DECADES.find(x=>x.id===F.d):null;
+  let q=b.q.replace(/official video|klip/g,'').replace(/\s+/g,' ').trim();
+  if(dec&&dec.y)q+=' '+(b.hu?dec.hu:dec.en); /* a Deezernél az évtized is a keresőszóba kerül */
+  q=q.trim()||'hits';
   let tracks=[];
   try{ /* témába vágó lejátszási listák: egy keresés több száz dalt ad */
     const pl=await dz('/search/playlist?limit=25&q='+encodeURIComponent(q));
@@ -375,7 +378,7 @@ async function fillPoolDz(){
 async function dzFresh(s){ /* friss előzetes link kell, mert a régiek lejárnak */
   const x=await dz('/track/'+s.dzid);if(!dzOk(x))return null;
   /* a megfejtés mindig az a dal, ami ténylegesen szól */
-  return {...s,a:(x.artist&&x.artist.name)||s.a,t:(x.title_short||x.title||s.t).trim(),preview:x.preview,art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
+  return {...s,a:(x.artist&&x.artist.name)||s.a,t:(x.title_short||x.title||s.t).trim(),preview:x.preview,albumId:x.album&&x.album.id,rel:x.release_date||'',art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
 }
 async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az előadó ÉS a cím is egyezik */
   const key='dz2|'+(e.a+'|'+e.t).toLowerCase();if(ytMap[key]!==undefined)return ytMap[key];
@@ -391,12 +394,23 @@ async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az 
     .sort((x,y)=>(e.dur?Math.abs(x.duration-e.dur):0)-(e.dur?Math.abs(y.duration-e.dur):0));
   ytMap[key]=c[0]?{dzid:c[0].id}:null;saveMap();return ytMap[key];
 }
+/* évtized-szűrő: a dal eredeti albumának megjelenési éve számít; válogatásalbumokon lévő dalokat kihagy,
+   mert azoknál a dátum a válogatásé, nem a dalé */
+async function decadeOk(f){
+  if(!F.d)return true;
+  const from=F.d==='00'?2000:F.d==='10'?2010:F.d==='20'?2020:1900+(+F.d), to=from+9;
+  let year=+String(f.rel||'').slice(0,4), type='';
+  if(f.albumId){try{const al=await dz('/album/'+f.albumId);year=+String(al.release_date||'').slice(0,4)||year;type=al.record_type||''}catch(e){}}
+  if(type==='compile')return false;
+  return year>=from&&year<=to;
+}
 async function nextBasic(){
   const key='dz|'+fKey();
-  for(let tries=0;tries<5;tries++){
+  for(let tries=0;tries<14;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPoolDz();
     if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();
-      const f=await dzFresh(s).catch(()=>null);if(f){f.cat=fText();return f}}
+      const f=await dzFresh(s).catch(()=>null);
+      if(f&&await decadeOk(f)){f.cat=fText();return f}}
   }
   throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
