@@ -50,14 +50,17 @@ h2{font:600 1.05rem/1.2 var(--f-display);margin:0}
 .card{border-radius:26px;padding:16px}
 .plbox{display:flex;flex-direction:column;gap:10px}
 .duel{padding:12px 16px}
-.dtoggle{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
-.dtoggle>span{display:flex;flex-direction:column}
+.toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.toggles .dtoggle+.dtoggle{border-left:1px solid rgba(255,255,255,.1);padding-left:16px}
+.dtoggle{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.dtoggle>span{display:flex;flex-direction:column;min-width:0}
+.dtoggle b{font-size:.92rem;line-height:1.2}
 .dsub{font-size:.8rem;color:var(--dim)}
 .dtoggle input{position:absolute;opacity:0;width:1px;height:1px}
-.sw{flex:none;width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid var(--edge);position:relative;transition:background .25s}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s}
+.sw{flex:none;width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid var(--edge);position:relative;transition:background .25s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s}
 .dtoggle input:checked+.sw{background:var(--good)}
-.dtoggle input:checked+.sw::after{transform:translateX(20px)}
+.dtoggle input:checked+.sw::after{transform:translateX(18px)}
 .dtoggle input:focus-visible+.sw{outline:2px solid var(--sky);outline-offset:3px}
 #dBody{margin-top:12px}
 .dplayers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -171,8 +174,12 @@ input::placeholder{color:var(--dim)}
   </header>
 
   <section class="duel card glass" id="duel" aria-label="1v1 mód">
-    <label class="dtoggle" for="dOn"><span><b>1v1 mód</b><span class="dsub">Két játékos felváltva kapja a dalokat</span></span>
-      <input type="checkbox" id="dOn" role="switch"><span class="sw" aria-hidden="true"></span></label>
+    <div class="toggles">
+      <label class="dtoggle" for="dOn"><span><b>1v1 mód</b><span class="dsub">Ketten, felváltva</span></span>
+        <input type="checkbox" id="dOn" role="switch"><span class="sw" aria-hidden="true"></span></label>
+      <label class="dtoggle" for="rnd"><span><b>Véletlen kezdőpont</b><span class="dsub">Bárhonnan a dalból</span></span>
+        <input type="checkbox" id="rnd" role="switch" checked><span class="sw" aria-hidden="true"></span></label>
+    </div>
     <div id="dBody" hidden>
       <div class="dplayers">
         <div class="dp" id="dp0"><input type="text" id="dName0" aria-label="1. játékos neve" maxlength="16"><b id="dPts0">0</b><span id="dSub0"></span></div>
@@ -232,11 +239,8 @@ input::placeholder{color:var(--dim)}
       <button class="btn" id="btnOk" hidden>Mégis eltaláltam</button>
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
-    <div class="opts">
-      <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont</label>
-    </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 21</p>
+    <p class="hint" style="font-size:.72rem">Verzió 22</p>
   </section>
 </div>
 
