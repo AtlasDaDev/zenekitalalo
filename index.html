@@ -164,7 +164,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 10 · Spotify-listák</p>
+    <p class="hint" style="font-size:.75rem">Verzió 11 · Spotify-listák</p>
   </section>
 </div>
 
@@ -342,18 +342,30 @@ async function spGet(url){
   if(!r.ok){const e=new Error((j.error&&j.error.message)||('Spotify hiba ('+r.status+')'));e.status=r.status;throw e}
   return j;
 }
+function spPush(out,it){
+  const tr=(it&&(it.item||it.track))||it;
+  if(!tr||tr.is_local||!tr.name||(tr.type&&tr.type!=='track'))return;
+  out.push({src:'sp',a:(tr.artists||[]).map(a=>a.name).slice(0,2).join(', '),
+    t:tr.name.replace(/\s+-\s+.*(remaster|version|live|edit|mix).*$/i,'').trim(),dur:Math.round((tr.duration_ms||0)/1000)});
+}
 async function loadSpList(kind,id){
-  const meta=await spGet('https://api.spotify.com/v1/'+kind+'s/'+id+'?fields=name');
-  let url,out=[];
-  if(kind==='album')url='https://api.spotify.com/v1/albums/'+id+'/tracks?limit=50';
-  else url='https://api.spotify.com/v1/playlists/'+id+'/tracks?limit=100&fields=next,items(track(name,duration_ms,is_local,type,artists(name)))';
-  for(let page=0;url&&page<20;page++){
-    let j;
-    try{j=await spGet(url)}catch(e){
-      if(kind==='playlist'&&page===0&&(e.status===404||e.status===410||e.status===403)){url=url.replace('/tracks?','/items?');j=await spGet(url)}else throw e}
-    (j.items||[]).forEach(it=>{const tr=it.track||it.item||it;if(!tr||tr.is_local||!tr.name||(tr.type&&tr.type!=='track'))return;
-      out.push({src:'sp',a:(tr.artists||[]).map(a=>a.name).slice(0,2).join(', '),t:tr.name.replace(/\s+-\s+.*(remaster|version|live|edit|mix).*$/i,'').trim(),dur:Math.round((tr.duration_ms||0)/1000)})});
-    url=j.next;
+  const base='https://api.spotify.com/v1/'+kind+'s/'+id;
+  const meta=await spGet(base+(kind==='playlist'?'?market=from_token':''));
+  const out=[];let total=0;
+  /* a lista adata már tartalmazza az első oldalt (régi neve "tracks", új neve "items") */
+  let page=meta.items&&!Array.isArray(meta.items)?meta.items:meta.tracks;
+  if(page){total=page.total||0;(page.items||[]).forEach(it=>spPush(out,it))}
+  let next=page&&page.next;
+  if(!page||(!out.length&&total)){ /* ha nem volt benne, külön kérjük le */
+    for(const path of (kind==='album'?['/tracks']:['/items','/tracks'])){
+      try{const j=await spGet(base+path+'?limit=50'+(kind==='playlist'?'&market=from_token':''));total=total||j.total||0;(j.items||[]).forEach(it=>spPush(out,it));next=j.next;if(out.length)break}
+      catch(e){if(e.login)throw e}
+    }
+  }
+  for(let n=0;next&&n<20;n++){const j=await spGet(next);(j.items||[]).forEach(it=>spPush(out,it));next=j.next}
+  if(!out.length){
+    const e=new Error(total?'A Spotify nem adta ki a lista dalait ('+total+' dal van benne). A Spotify csak a saját és a közös szerkesztésű listáidat engedi olvasni. Mentsd el a dalokat egy saját listába, és annak a linkjét add meg.':'A listában nincs lejátszható dal.');
+    e.nice=true;throw e;
   }
   return {name:meta.name||'Spotify lista',items:out};
 }
@@ -404,7 +416,7 @@ async function loadList(url){
   }catch(e){
     if(e.login){showPl(esc(e.message),true);$('spRow').hidden=false;$('spLogin').hidden=false}
     else if(e.status===404)showPl('A Spotify nem adja ki ezt a listát. A Spotify saját (szerkesztői vagy „Neked ajánlott") listáit külső app nem olvashatja, csak a felhasználók által készített listákat.',true);
-    else showPl('Nem sikerült betölteni: '+esc(e.message),true);
+    else showPl(e.nice?esc(e.message):'Nem sikerült betölteni: '+esc(e.message),true);
   }
   $('plLoad').disabled=false;
 }
