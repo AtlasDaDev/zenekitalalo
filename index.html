@@ -63,7 +63,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 .slots li.right{border-style:solid;border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
 .slots li.right .t{color:var(--good);font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-.guess{flex:1 1 220px;min-width:0}
+.guess{flex:1 1 220px;min-width:0;position:relative}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.sugg button{display:flex;flex-direction:column;width:100%;text-align:left;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer;gap:1px}
+.sugg button:last-child{border-bottom:0}
+.sugg button .tr{font-weight:600;overflow-wrap:anywhere}
+.sugg button .ar{font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.sugg button[aria-selected=true],.sugg button:hover{background:var(--bg)}
+.sugg .st{padding:10px 14px;font-size:.85rem;color:var(--muted)}
 input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .btn{padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 .95rem var(--f-body);cursor:pointer}
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -106,7 +113,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
     </div>
     <ol class="slots" id="slots"></ol>
     <div id="controls" class="row">
-      <div class="guess"><input type="text" id="guess" placeholder="Melyik dal ez? (cím vagy előadó - cím)" autocomplete="off" autocapitalize="off" aria-label="Dal címe"></div>
+      <div class="guess"><input type="text" id="guess" placeholder="Melyik dal ez? (cím vagy előadó - cím)" autocomplete="off" autocapitalize="off" aria-label="Dal címe" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false"><div class="sugg" id="sugg" role="listbox" hidden></div></div>
       <button class="btn primary" id="btnGuess">Tippelek</button>
       <button class="btn" id="btnSkip">Kihagyom</button>
     </div>
@@ -127,7 +134,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
 const STAGES=[1,3,5,10,15,30];
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\b(feat|ft|featuring)\b.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\s[-–—]\s.*(remaster|live|version|edit|mix).*$/i,'').replace(/\b(feat|ft|featuring|with)\b.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
@@ -264,7 +271,17 @@ function accepted(s){
   const v=[norm(s.t),norm(s.a+' '+s.t),norm(s.t+' '+s.a)];
   return v.filter(Boolean);
 }
-function isMatch(guess,s){
+function close(a,b){ /* egyik tartalmazza a másikat, és nagyjából ugyanakkorák */
+  if(!a||!b)return false;if(a===b)return true;
+  const [x,y]=a.length<b.length?[a,b]:[b,a];
+  return x.length>=4&&y.includes(x)&&x.length>=0.6*y.length;
+}
+function isMatch(guess,s,pickd){
+  if(pickd){ /* a javaslatokból választott dal: a címet hasonlítjuk, az előadót csak ha a címben nincs benne */
+    const tr=norm(pickd.track), T=norm(s.t), full=norm(s.a+' '+s.t);
+    if(close(tr,T))return true;
+    if(full.includes(tr)&&tr.length>=4&&(!pickd.artist||full.includes(norm(pickd.artist).split(' ')[0])))return true;
+  }
   const g=norm(guess);if(!g)return false;
   const v=accepted(s);
   if(v.includes(g))return true;
@@ -283,9 +300,10 @@ function advance(entry){
   if(round.stage>=STAGES.length-1){finish(false);return}
   round.stage++;render();play();
 }
-function submitGuess(text){
+function submitGuess(text,pickd){
   if(!round||round.done)return;text=(text||'').trim();if(!text)return;
-  if(isMatch(text,round.song)){round.guesses.push({t:text,k:'right'});finish(true)}
+  hideSugg();
+  if(isMatch(text,round.song,pickd)){round.guesses.push({t:text,k:'right'});finish(true)}
   else{$('guess').value='';advance({t:text,k:'wrong'})}
 }
 function skip(){if(!round||round.done)return;advance({t:'Kihagyva',k:'skip'})}
@@ -331,6 +349,52 @@ function render(){
     r.innerHTML=(round.won?'Eltaláltad, '+(STAGES.length-round.stage)+' pont.':'Nem sikerült. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span><a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · '+esc(round.song.cat||'')}
   else r.hidden=true;
 }
+
+/* --- javaslatok gépelés közben (iTunes dalkereső, nem kell hozzá kulcs) --- */
+let sTimer=0, sCtl=null, sItems=[], sIdx=-1, sSeq=0;
+function hideSugg(){$('sugg').hidden=true;$('guess').setAttribute('aria-expanded','false');sIdx=-1}
+function drawSugg(state){
+  const box=$('sugg');box.innerHTML='';
+  if(state){const d=document.createElement('div');d.className='st';d.textContent=state;box.appendChild(d)}
+  sItems.forEach((it,i)=>{
+    const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.id='sg'+i;
+    b.setAttribute('aria-selected',String(i===sIdx));
+    b.innerHTML='<span class="tr">'+esc(it.track)+'</span><span class="ar">'+esc(it.artist)+'</span>';
+    b.addEventListener('pointerdown',e=>{e.preventDefault();choose(i)});
+    box.appendChild(b);
+  });
+  box.hidden=!state&&!sItems.length;$('guess').setAttribute('aria-expanded',String(!box.hidden));
+}
+function choose(i){const it=sItems[i];if(!it)return;const txt=it.artist+' - '+it.track;$('guess').value=txt;sItems=[];hideSugg();submitGuess(txt,it)}
+async function fetchSugg(q){
+  const my=++sSeq;
+  if(sCtl)sCtl.abort();sCtl=new AbortController();
+  drawSugg('Keresés…');
+  try{
+    const u='https://itunes.apple.com/search?media=music&entity=song&limit=12&country=HU&term='+encodeURIComponent(q);
+    const r=await fetch(u,{signal:sCtl.signal});const j=await r.json();
+    if(my!==sSeq)return;
+    const seenK=new Set();sItems=[];
+    for(const x of j.results||[]){
+      const tr=(x.trackName||'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim(), ar=x.artistName||'';
+      const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
+      sItems.push({track:tr,artist:ar});if(sItems.length>=7)break;
+    }
+    sIdx=-1;drawSugg(sItems.length?'':'Nincs találat, a beírt szöveget is beküldheted');
+  }catch(e){if(e.name!=='AbortError'&&my===sSeq){sItems=[];hideSugg()}}
+}
+$('guess').addEventListener('input',()=>{
+  clearTimeout(sTimer);const q=$('guess').value.trim();
+  if(q.length<2){sItems=[];hideSugg();return}
+  sTimer=setTimeout(()=>fetchSugg(q),220);
+});
+$('guess').addEventListener('blur',()=>setTimeout(hideSugg,150));
+$('guess').addEventListener('keydown',e=>{
+  if($('sugg').hidden||!sItems.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sIdx=(sIdx+(e.key==='ArrowDown'?1:-1)+sItems.length)%sItems.length;drawSugg('');}
+  else if(e.key==='Escape'){hideSugg()}
+  else if(e.key==='Enter'&&sIdx>=0){e.preventDefault();e.stopImmediatePropagation();choose(sIdx)}
+});
 
 $('play').onclick=play;
 $('btnGuess').onclick=()=>submitGuess($('guess').value);
