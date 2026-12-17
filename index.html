@@ -240,7 +240,7 @@ input::placeholder{color:var(--dim)}
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 27</p>
+    <p class="hint" style="font-size:.72rem">Verzió 28</p>
   </section>
 </div>
 
@@ -300,7 +300,6 @@ let score=0, solved=0, played=0, streak=0;
 /* a keresési eredmények a telefonon megmaradnak, így egy újratöltés nem kerül újabb keresésbe */
 const pools=(()=>{try{return JSON.parse(store.get('zk-pools'))||{}}catch(e){return {}}})();
 const seen=new Set((()=>{try{return JSON.parse(store.get('zk-seen'))||[]}catch(e){return []}})());
-Object.keys(pools).forEach(k=>{if(k.startsWith('dz|'))delete pools[k]}); /* régi készletek */
 function savePools(){store.set('zk-pools',JSON.stringify(pools));store.set('zk-seen',JSON.stringify([...seen].slice(-800)))}
 
 /* --- YouTube Data API --- */
@@ -358,38 +357,25 @@ async function dz(path){const j=await jsonp(DZ+path+(path.includes('?')?'&':'?')
 const dzOk=x=>x&&x.readable!==false&&x.preview&&(x.duration||0)>=60;
 const dzTrack=x=>({src:'dz',id:'dz'+x.id,dzid:x.id,a:(x.artist&&x.artist.name)||'',t:(x.title_short||x.title||'').trim(),dur:x.duration||0,
   art:(x.album&&(x.album.cover_big||x.album.cover_medium))||'',link:x.link||''});
-/* Deezer lejátszási lista keresés a szűrőkből, pl. "magyar top rap 2020" */
-function dzQueries(){
-  const hu=F.l==='hu';
-  const g=F.g.map(id=>{const x=GENRES.find(z=>z.id===id);return (hu?x.hu:x.en)[0]});
-  const decTxt={'60':hu?'60-as évek':'60s','70':hu?'70-es évek':'70s','80':hu?'80-as évek':'80s','90':hu?'90-es évek':'90s','00':hu?'2000-es évek':'2000s','10':'2010','20':'2020'}[F.d]||'';
-  const base=(hu?['magyar']:[]).concat(g.length?g:[hu?'slágerek':'hits']);
-  const v=[
-    ['top'].concat(base,[decTxt]),            /* magyar top rap 2020 */
-    base.concat([decTxt]),                    /* magyar rap 2020 */
-    ['top'].concat(base)                      /* magyar top rap (évtized nélkül, végső tartalék) */
-  ].map(x=>x.filter(Boolean).join(' ').trim());
-  return [...new Set(v.map(x=>x.replace(/^top magyar/,'magyar top')))];
-}
 async function fillPoolDz(){
+  const b=buildSearch();
+  const q=b.q.replace(/official video|klip/g,'').replace(/\s+/g,' ').trim()||'hits';
   let tracks=[];
-  for(const q of dzQueries()){
-    try{
-      const pl=await dz('/search/playlist?limit=10&q='+encodeURIComponent(q));
-      const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=10).slice(0,3); /* a 3 legjobb találat együtt */
-      for(const pp of c){try{const t=await dz('/playlist/'+pp.id+'/tracks?limit=200');tracks=tracks.concat(t.data||[])}catch(e){}}
-    }catch(e){}
-    if(tracks.length>=20)break;
-  }
+  try{ /* témába vágó lejátszási listák: egy keresés több száz dalt ad */
+    const pl=await dz('/search/playlist?limit=25&q='+encodeURIComponent(q));
+    const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=15);
+    if(c.length){const pp=pick(c.slice(0,12));const t=await dz('/playlist/'+pp.id+'/tracks?limit=300');tracks=t.data||[]}
+  }catch(e){}
+  if(tracks.length<10){try{const t=await dz('/search/track?limit=100&q='+encodeURIComponent(q));tracks=tracks.concat(t.data||[])}catch(e){}}
   let list=tracks.filter(dzOk).map(dzTrack);
-  if(F.l!=='any')list=list.filter(x=>{const h=huMap[norm(x.a)];return h===undefined||(F.l==='hu'?h:!h)}); /* már ismert előadók szűrése */
+  if(b.intl)list=list.filter(x=>!/[őűŐŰ]/.test(x.t+x.a));
   const k=new Set();
   return list.filter(x=>{if(seen.has(x.id)||k.has(x.id))return false;k.add(x.id);return true});
 }
 async function dzFresh(s){ /* friss előzetes link kell, mert a régiek lejárnak */
   const x=await dz('/track/'+s.dzid);if(!dzOk(x))return null;
   /* a megfejtés mindig az a dal, ami ténylegesen szól */
-  return {...s,a:(x.artist&&x.artist.name)||s.a,t:(x.title_short||x.title||s.t).trim(),preview:x.preview,albumId:x.album&&x.album.id,rel:x.release_date||'',art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
+  return {...s,a:(x.artist&&x.artist.name)||s.a,t:(x.title_short||x.title||s.t).trim(),preview:x.preview,art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
 }
 async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az előadó ÉS a cím is egyezik */
   const key='dz2|'+(e.a+'|'+e.t).toLowerCase();if(ytMap[key]!==undefined)return ytMap[key];
@@ -405,50 +391,12 @@ async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az 
     .sort((x,y)=>(e.dur?Math.abs(x.duration-e.dur):0)-(e.dur?Math.abs(y.duration-e.dur):0));
   ytMap[key]=c[0]?{dzid:c[0].id}:null;saveMap();return ytMap[key];
 }
-/* évtized-szűrő: a dal eredeti albumának megjelenési éve számít; válogatásalbumokon lévő dalokat kihagy,
-   mert azoknál a dátum a válogatásé, nem a dalé */
-async function decadeOk(f){
-  if(!F.d)return true;
-  const from=F.d==='00'?2000:F.d==='10'?2010:F.d==='20'?2020:1900+(+F.d), to=from+9;
-  let year=+String(f.rel||'').slice(0,4), type='';
-  if(f.albumId){try{const al=await dz('/album/'+f.albumId);year=+String(al.release_date||'').slice(0,4)||year;type=al.record_type||''}catch(e){}}
-  if(type==='compile')return false;
-  return year>=from&&year<=to;
-}
-/* Magyar-e az előadó? A MusicBrainz zenei adatbázis megmondja az előadó országát (ingyenes, kulcs nélkül).
-   Az eredményt a telefon megjegyzi, így egy előadót csak egyszer kell megnézni. */
-const huMap=(()=>{try{return JSON.parse(store.get('zk-hu'))||{}}catch(e){return {}}})();
-let mbLast=0;
-const HU_WORDS=/\b(a|az|és|nem|vagy|egy|én|te|mi|ti|ők|ha|csak|még|már|nincs|van|volt|lesz|szeret|szív|éjjel|nap|ma|holnap|soha|mindig|minden|vagyok|vagy|vele|nélküled|neked|nekem|hogy|mert|amit|aki|itt|ott|haza|élet|szerelem)\b/i;
-function huText(t){return /[őűŐŰ]/.test(t)||(/[áéíóöúü]/i.test(t)&&HU_WORDS.test(t))}
-async function isHu(f){
-  const key=norm(f.a);if(!key)return huText(f.t);
-  if(huMap[key]!==undefined)return huMap[key];
-  if(/[őűŐŰ]/.test(f.a)){huMap[key]=true;store.set('zk-hu',JSON.stringify(huMap));return true}
-  let res=null;
-  try{
-    const wait=1100-(Date.now()-mbLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));mbLast=Date.now();
-    const r=await fetch('https://musicbrainz.org/ws/2/artist/?fmt=json&limit=5&query='+encodeURIComponent('artist:"'+f.a.split(/,|&| feat/i)[0].trim()+'"'));
-    const j=await r.json();
-    const first=norm(f.a.split(/,|&| feat/i)[0]);
-    const c=(j.artists||[]).filter(x=>(x.score||0)>=85&&norm(x.name)===first);
-    const isHuA=x=>x.country==='HU'||/hungary|magyarország/i.test((x.area&&x.area.name)||'')||/budapest|hungary|debrecen|szeged|pécs|győr|miskolc/i.test((x['begin-area']&&x['begin-area'].name)||'');
-    if(c.some(isHuA))res=true;else if(c.some(x=>x.country||x.area))res=false;
-  }catch(e){}
-  if(res===null)res=huText(f.t+' '+f.a); /* ha az adatbázis nem tudja: a cím nyelve alapján */
-  huMap[key]=res;store.set('zk-hu',JSON.stringify(huMap));return res;
-}
-async function langOk(f){
-  if(F.l==='any')return true;
-  const hu=await isHu(f);return F.l==='hu'?hu:!hu;
-}
 async function nextBasic(){
-  const key='dzp|'+fKey();
-  for(let tries=0;tries<25;tries++){
+  const key='dz|'+fKey();
+  for(let tries=0;tries<5;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPoolDz();
     if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();
-      const f=await dzFresh(s).catch(()=>null);
-      if(f&&await langOk(f)){f.cat=fText();return f}}
+      const f=await dzFresh(s).catch(()=>null);if(f){f.cat=fText();return f}}
   }
   throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
