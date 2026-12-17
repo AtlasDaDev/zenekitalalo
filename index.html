@@ -49,6 +49,24 @@ h2{font:600 1.05rem/1.2 var(--f-display);margin:0}
 #game{display:flex;flex-direction:column;gap:14px;min-width:0}
 .card{border-radius:26px;padding:16px}
 .plbox{display:flex;flex-direction:column;gap:10px}
+.duel{padding:12px 16px}
+.dtoggle{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.dtoggle>span{display:flex;flex-direction:column}
+.dsub{font-size:.8rem;color:var(--dim)}
+.dtoggle input{position:absolute;opacity:0;width:1px;height:1px}
+.sw{flex:none;width:52px;height:32px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid var(--edge);position:relative;transition:background .25s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s}
+.dtoggle input:checked+.sw{background:var(--good)}
+.dtoggle input:checked+.sw::after{transform:translateX(20px)}
+.dtoggle input:focus-visible+.sw{outline:2px solid var(--sky);outline-offset:3px}
+#dBody{margin-top:12px}
+.dplayers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dp{border-radius:20px;padding:10px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:2px;min-width:0;transition:border-color .25s,box-shadow .25s,background .25s}
+.dp input[type=text]{min-height:0;padding:2px 0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;font:600 .95rem var(--f-body);color:var(--ink)}
+.dp b{font:700 2rem/1.05 var(--f-display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.dp span{font-size:.76rem;color:var(--dim)}
+.dp.on{border-color:rgba(159,178,255,.7);background:rgba(77,102,255,.16);box-shadow:0 0 28px rgba(77,102,255,.35)}
+.turn{align-self:center;padding:8px 16px;border-radius:999px;background:rgba(77,102,255,.22);border:1px solid rgba(159,178,255,.55);font-weight:600;font-size:.92rem;box-shadow:0 0 24px rgba(77,102,255,.35)}
 .plstat{margin:0;font-size:.88rem;color:var(--muted);overflow-wrap:anywhere}
 .plstat b{color:var(--ink)}
 /* szűrők */
@@ -157,6 +175,18 @@ input::placeholder{color:var(--dim)}
     <button type="button" role="tab" id="mList" class="mode">Lejátszási lista</button>
   </nav>
 
+  <section class="duel card glass" id="duel" aria-label="1v1 mód">
+    <label class="dtoggle" for="dOn"><span><b>1v1 mód</b><span class="dsub">Két játékos felváltva kapja a dalokat</span></span>
+      <input type="checkbox" id="dOn" role="switch"><span class="sw" aria-hidden="true"></span></label>
+    <div id="dBody" hidden>
+      <div class="dplayers">
+        <div class="dp" id="dp0"><input type="text" id="dName0" aria-label="1. játékos neve" maxlength="16"><b id="dPts0">0</b><span id="dSub0"></span></div>
+        <div class="dp" id="dp1"><input type="text" id="dName1" aria-label="2. játékos neve" maxlength="16"><b id="dPts1">0</b><span id="dSub1"></span></div>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px"><span class="dsub" id="dInfo"></span><button class="btn small" type="button" id="dReset">Új meccs</button></div>
+    </div>
+  </section>
+
   <section class="panel" id="game" aria-label="Játék">
     <div class="plbox card glass" id="plbox" hidden>
       <form id="plForm" class="row">
@@ -174,6 +204,7 @@ input::placeholder{color:var(--dim)}
       <p class="fsum" id="fSum"></p>
       <button class="btn small" type="button" id="fDone" style="align-self:flex-start">Kész</button>
     </div></details>
+    <div class="turn" id="turn" hidden></div>
     <div class="ytbox"><div id="yt"></div><img id="art" alt="Lemezborító" hidden>
       <div class="cover" id="cover">
         <div class="ctop"><span id="clipLabel">0:01</span><span id="clipSub">A YouTube lejátszó indul</span></div>
@@ -204,7 +235,7 @@ input::placeholder{color:var(--dim)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 18 · Deezer</p>
+    <p class="hint" style="font-size:.72rem">Verzió 19 · 1v1 mód</p>
   </section>
 </div>
 
@@ -567,12 +598,34 @@ function play(){
   $('clipSub').textContent='Betöltés…';
 }
 
+/* --- 1v1 mód: két játékos felváltva --- */
+const duel=(()=>{try{const d=JSON.parse(store.get('zk-duel'));if(d&&Array.isArray(d.pts))return d}catch(e){}
+  return {on:false,names:['1. játékos','2. játékos'],pts:[0,0],full:[0,0],played:[0,0],turn:0}})();
+const saveDuel=()=>store.set('zk-duel',JSON.stringify(duel));
+const pname=i=>(duel.names[i]||'').trim()||(i+1)+'. játékos';
+function renderDuel(){
+  $('dOn').checked=duel.on;$('dBody').hidden=!duel.on;
+  document.querySelector('.stats').hidden=duel.on; /* 1v1-ben a játékosok pontjai számítanak */
+  const cur=round&&round.player!=null?round.player:duel.turn;
+  [0,1].forEach(i=>{
+    const inp=$('dName'+i);if(document.activeElement!==inp)inp.value=pname(i);
+    $('dPts'+i).textContent=duel.pts[i];
+    $('dSub'+i).textContent='pont · '+duel.full[i]+'/'+duel.played[i]+' telitalálat';
+    $('dp'+i).classList.toggle('on',duel.on&&cur===i);
+  });
+  const lead=duel.pts[0]===duel.pts[1]?'Döntetlen':pname(duel.pts[0]>duel.pts[1]?0:1)+' vezet';
+  $('dInfo').textContent=(duel.played[0]+duel.played[1])?lead+' · '+(duel.played[0]+duel.played[1])+' kör':'Felváltva jöttök, mindenki a saját dalát tippeli.';
+  const t=$('turn');t.hidden=!duel.on||!round;
+  if(duel.on&&round)t.textContent=round.done?pname(round.player)+' köre véget ért':pname(round.player)+' következik';
+}
+
 /* --- játékmenet --- */
 let fTimer=0;
 function filterChanged(){store.set('zk-filter',JSON.stringify(F));render();clearTimeout(fTimer);fTimer=setTimeout(()=>{retries=0;newRound()},900)}
 function showErr(m){$('err').hidden=false;$('err').textContent=m}
 async function newRound(silent){
   if(loading)return;loading=true;stopPlayback();
+  if(duel.on&&round&&round.done&&round.player!=null){duel.turn=1-round.player;saveDuel()}
   if(!silent)$('err').hidden=true;
   round=null;$('cover').classList.remove('off');$('art').hidden=true;$('coverMsg').textContent='Dal keresése…';$('guess').value='';render();
   try{
@@ -580,7 +633,7 @@ async function newRound(silent){
     const dzs=song.src==='dz';
     const maxStart=dzs?20:Math.max(0,song.dur-36);
     const start=$('rnd').checked&&maxStart>0?(dzs?Math.round(Math.random()*maxStart*10)/10:Math.floor(maxStart*(0.05+Math.random()*0.95))):0;
-    round={song,start,stage:0,guesses:[],done:false,won:false,armed:false};
+    round={song,start,stage:0,guesses:[],done:false,won:false,armed:false,player:duel.on?duel.turn:null};
     newWave();
     if(dzs){au.src=song.preview;au.load();$('art').src=song.art||''}
     else if(ytReady)yt.cueVideoById({videoId:song.id,startSeconds:start});
@@ -620,6 +673,7 @@ function finish(){
   round.won=round.pts===2;
   score+=round.pts;
   if(round.won){solved++;streak++}else streak=0;
+  if(round.player!=null){const i=round.player;duel.pts[i]+=round.pts;duel.played[i]++;if(round.won)duel.full[i]++;saveDuel()}
   stopPlayback();$('cover').classList.add('off');if(isDz()&&round.song.art)$('art').hidden=false;render();
 }
 function advance(entry){
@@ -641,10 +695,12 @@ function skip(){if(!round||round.done)return;advance({t:'Kihagyva',k:'skip'})}
 function reveal(){if(!round||round.done)return;finish()}
 function forgive(){ /* ha a gép nem fogadta el, de tényleg eltaláltad mindkettőt */
   if(!round||!round.done||round.won)return;
+  if(round.player!=null){duel.pts[round.player]+=2-round.pts;duel.full[round.player]++;saveDuel()}
   score+=2-round.pts;round.pts=2;round.gotA=round.gotT=true;round.won=true;solved++;streak++;render();
 }
 
 function render(){
+  renderDuel();
   $('sScore').textContent=score;$('sSolved').textContent=solved+'/'+played;$('sStreak').textContent=streak;
   const mk=(el,items,isOn,toggle)=>{el.innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.type='button';b.className='chip';
     b.textContent=it.n;b.setAttribute('aria-pressed',String(isOn(it)));b.onclick=()=>{toggle(it);filterChanged()};el.appendChild(b)})};
@@ -676,6 +732,7 @@ function render(){
   $('controls').hidden=!round||done;
   $('btnReveal').hidden=!round||done;
   $('btnNext').hidden=!done;
+  $('btnNext').textContent=duel.on&&done&&round.player!=null?'Következő: '+pname(1-round.player):'Következő dal';
   $('btnOk').hidden=!(done&&!round.won);
   const gA=$('gotA'),gT=$('gotT'),on=round&&!done;
   gA.hidden=gT.hidden=$('gotHint').hidden=!on;
@@ -685,7 +742,7 @@ function render(){
   const r=$('result');
   if(done){r.hidden=false;r.className='result '+(round.won?'win':'lose');
     r.className='result '+(round.pts===2?'win':round.pts===1?'half':'lose');
-    r.innerHTML=(round.pts===2?'Telitalálat, +2 pont!':round.pts===1?('Félig sikerült: '+(round.gotA?'az előadó':'a cím')+' stimmelt, +1 pont. Ez volt:'):'Nem sikerült, 0 pont. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span>'+(isDz()?(round.song.link?'<a href="'+esc(round.song.link)+'" target="_blank" rel="noopener">Megnyitás a Deezeren</a> · ':''):'<a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · ')+esc(round.song.cat||'')}
+    r.innerHTML=(round.player!=null?'<b>'+esc(pname(round.player))+':</b> ':'')+(round.pts===2?'Telitalálat, +2 pont!':round.pts===1?('Félig sikerült: '+(round.gotA?'az előadó':'a cím')+' stimmelt, +1 pont. Ez volt:'):'Nem sikerült, 0 pont. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span>'+(isDz()?(round.song.link?'<a href="'+esc(round.song.link)+'" target="_blank" rel="noopener">Megnyitás a Deezeren</a> · ':''):'<a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · ')+esc(round.song.cat||'')}
   else r.hidden=true;
 }
 
@@ -784,6 +841,12 @@ $('btnSkip').onclick=skip;
 $('btnReveal').onclick=reveal;
 $('btnOk').onclick=forgive;
 $('btnNext').onclick=()=>{retries=0;newRound()};
+$('dOn').addEventListener('change',()=>{duel.on=$('dOn').checked;saveDuel();
+  if(round&&!round.done)round.player=duel.on?duel.turn:null;render()});
+[0,1].forEach(i=>$('dName'+i).addEventListener('input',e=>{duel.names[i]=e.target.value;saveDuel();
+  const t=$('turn');if(duel.on&&round)t.textContent=round.done?pname(round.player)+' köre véget ért':pname(round.player)+' következik'}));
+$('dReset').onclick=()=>{duel.pts=[0,0];duel.full=[0,0];duel.played=[0,0];duel.turn=0;saveDuel();
+  if(round&&!round.done)round.player=duel.on?0:null;render()};
 $('guess').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitGuess($('guess').value)}});
 $('plUrl').value=store.get('zk-plurl')||'';
 setMode(mode);
