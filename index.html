@@ -127,7 +127,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 4 · javaslatokkal</p>
+    <p class="hint" style="font-size:.75rem">Verzió 5 · javaslatokkal</p>
   </section>
 </div>
 
@@ -391,16 +391,27 @@ async function fromYoutube(q){ /* tartalék: a YouTube saját keresési javaslat
   return (j[1]||[]).slice(0,7).map(x=>{const t=Array.isArray(x)?x[0]:x;const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(t);
     return m?{track:m[2],artist:m[1]}:{track:t,artist:''}});
 }
+async function fromDeezer(q){
+  const j=await jsonp('https://api.deezer.com/search/track?output=jsonp&limit=15&q='+encodeURIComponent(q));
+  const out=[],seenK=new Set();
+  for(const x of j.data||[]){
+    const tr=(x.title_short||x.title||'').trim(), ar=(x.artist&&x.artist.name)||'';
+    const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
+    out.push({track:tr,artist:ar});if(out.length>=7)break;
+  }
+  return out;
+}
+const nonEmpty=f=>f.then(r=>{if(!r.length)throw new Error('üres');return r});
 async function fetchSugg(q){
   const my=++sSeq;
   sItems=[];drawSugg('Keresés…');
   let items=[];
-  try{items=await fromItunes(q)}catch(e){}
-  if(my!==sSeq)return;
-  if(!items.length){try{items=await fromYoutube(q)}catch(e){}}
+  /* több forrás párhuzamosan, az első használható válasz nyer */
+  try{items=await Promise.any([nonEmpty(fromDeezer(q)),nonEmpty(fromItunes(q))])}
+  catch(e){try{items=await fromYoutube(q)}catch(e2){}}
   if(my!==sSeq)return;
   sItems=items;sIdx=-1;
-  drawSugg(items.length?'':'Nincs találat, a beírt szöveget is beküldheted');
+  drawSugg(items.length?'':'Nem jött találat (lehet, hogy a dalkeresők nem elérhetők). A beírt szöveget is beküldheted.');
 }
 $('guess').addEventListener('input',()=>{
   clearTimeout(sTimer);const q=$('guess').value.trim();
