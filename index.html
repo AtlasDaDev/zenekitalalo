@@ -240,7 +240,7 @@ input::placeholder{color:var(--dim)}
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 25</p>
+    <p class="hint" style="font-size:.72rem">Verzió 26</p>
   </section>
 </div>
 
@@ -300,6 +300,7 @@ let score=0, solved=0, played=0, streak=0;
 /* a keresési eredmények a telefonon megmaradnak, így egy újratöltés nem kerül újabb keresésbe */
 const pools=(()=>{try{return JSON.parse(store.get('zk-pools'))||{}}catch(e){return {}}})();
 const seen=new Set((()=>{try{return JSON.parse(store.get('zk-seen'))||[]}catch(e){return []}})());
+Object.keys(pools).forEach(k=>{if(k.startsWith('dz|'))delete pools[k]}); /* régi készletek */
 function savePools(){store.set('zk-pools',JSON.stringify(pools));store.set('zk-seen',JSON.stringify([...seen].slice(-800)))}
 
 /* --- YouTube Data API --- */
@@ -357,21 +358,31 @@ async function dz(path){const j=await jsonp(DZ+path+(path.includes('?')?'&':'?')
 const dzOk=x=>x&&x.readable!==false&&x.preview&&(x.duration||0)>=60;
 const dzTrack=x=>({src:'dz',id:'dz'+x.id,dzid:x.id,a:(x.artist&&x.artist.name)||'',t:(x.title_short||x.title||'').trim(),dur:x.duration||0,
   art:(x.album&&(x.album.cover_big||x.album.cover_medium))||'',link:x.link||''});
+/* Deezer lejátszási lista keresés a szűrőkből, pl. "magyar top rap 2020" */
+function dzQueries(){
+  const hu=F.l==='hu';
+  const g=F.g.map(id=>{const x=GENRES.find(z=>z.id===id);return (hu?x.hu:x.en)[0]});
+  const decTxt={'60':hu?'60-as évek':'60s','70':hu?'70-es évek':'70s','80':hu?'80-as évek':'80s','90':hu?'90-es évek':'90s','00':hu?'2000-es évek':'2000s','10':'2010','20':'2020'}[F.d]||'';
+  const base=(hu?['magyar']:[]).concat(g.length?g:[hu?'slágerek':'hits']);
+  const v=[
+    ['top'].concat(base,[decTxt]),            /* magyar top rap 2020 */
+    base.concat([decTxt]),                    /* magyar rap 2020 */
+    ['top'].concat(base)                      /* magyar top rap (évtized nélkül, végső tartalék) */
+  ].map(x=>x.filter(Boolean).join(' ').trim());
+  return [...new Set(v.map(x=>x.replace(/^top magyar/,'magyar top')))];
+}
 async function fillPoolDz(){
-  const b=buildSearch();
-  const dec=F.d?DECADES.find(x=>x.id===F.d):null;
-  let q=b.q.replace(/official video|klip/g,'').replace(/\s+/g,' ').trim();
-  if(dec&&dec.y)q+=' '+(b.hu?dec.hu:dec.en); /* a Deezernél az évtized is a keresőszóba kerül */
-  q=q.trim()||'hits';
   let tracks=[];
-  try{ /* témába vágó lejátszási listák: egy keresés több száz dalt ad */
-    const pl=await dz('/search/playlist?limit=25&q='+encodeURIComponent(q));
-    const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=15);
-    if(c.length){const pp=pick(c.slice(0,12));const t=await dz('/playlist/'+pp.id+'/tracks?limit=300');tracks=t.data||[]}
-  }catch(e){}
-  if(tracks.length<10){try{const t=await dz('/search/track?limit=100&q='+encodeURIComponent(q));tracks=tracks.concat(t.data||[])}catch(e){}}
+  for(const q of dzQueries()){
+    try{
+      const pl=await dz('/search/playlist?limit=10&q='+encodeURIComponent(q));
+      const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=10).slice(0,3); /* a 3 legjobb találat együtt */
+      for(const pp of c){try{const t=await dz('/playlist/'+pp.id+'/tracks?limit=200');tracks=tracks.concat(t.data||[])}catch(e){}}
+    }catch(e){}
+    if(tracks.length>=20)break;
+  }
   let list=tracks.filter(dzOk).map(dzTrack);
-  if(b.intl)list=list.filter(x=>!/[őűŐŰ]/.test(x.t+x.a));
+  if(F.l==='int')list=list.filter(x=>!/[őűŐŰ]/.test(x.t+x.a));
   const k=new Set();
   return list.filter(x=>{if(seen.has(x.id)||k.has(x.id))return false;k.add(x.id);return true});
 }
@@ -405,12 +416,12 @@ async function decadeOk(f){
   return year>=from&&year<=to;
 }
 async function nextBasic(){
-  const key='dz|'+fKey();
+  const key='dzp|'+fKey();
   for(let tries=0;tries<14;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPoolDz();
     if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();
       const f=await dzFresh(s).catch(()=>null);
-      if(f&&await decadeOk(f)){f.cat=fText();return f}}
+      if(f){f.cat=fText();return f}}
   }
   throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
