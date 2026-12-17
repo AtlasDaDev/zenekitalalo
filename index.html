@@ -240,7 +240,7 @@ input::placeholder{color:var(--dim)}
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 22</p>
+    <p class="hint" style="font-size:.72rem">Verzió 23</p>
   </section>
 </div>
 
@@ -300,6 +300,7 @@ let score=0, solved=0, played=0, streak=0;
 /* a keresési eredmények a telefonon megmaradnak, így egy újratöltés nem kerül újabb keresésbe */
 const pools=(()=>{try{return JSON.parse(store.get('zk-pools'))||{}}catch(e){return {}}})();
 const seen=new Set((()=>{try{return JSON.parse(store.get('zk-seen'))||[]}catch(e){return []}})());
+Object.keys(pools).forEach(k=>{if(k.startsWith('dz|'))delete pools[k]}); /* régi, népszerűség nélküli készletek */
 function savePools(){store.set('zk-pools',JSON.stringify(pools));store.set('zk-seen',JSON.stringify([...seen].slice(-800)))}
 
 /* --- YouTube Data API --- */
@@ -357,20 +358,27 @@ async function dz(path){const j=await jsonp(DZ+path+(path.includes('?')?'&':'?')
 const dzOk=x=>x&&x.readable!==false&&x.preview&&(x.duration||0)>=60;
 const dzTrack=x=>({src:'dz',id:'dz'+x.id,dzid:x.id,a:(x.artist&&x.artist.name)||'',t:(x.title_short||x.title||'').trim(),dur:x.duration||0,
   art:(x.album&&(x.album.cover_big||x.album.cover_medium))||'',link:x.link||''});
-async function fillPoolDz(){
+async function fillPoolDz(){ /* a legismertebb dalok előre: Deezer népszerűség (rank) szerint */
   const b=buildSearch();
   const q=b.q.replace(/official video|klip/g,'').replace(/\s+/g,' ').trim()||'hits';
+  const noFilter=!F.g.length&&!F.d&&F.l==='any';
   let tracks=[];
-  try{ /* témába vágó lejátszási listák: egy keresés több száz dalt ad */
-    const pl=await dz('/search/playlist?limit=25&q='+encodeURIComponent(q));
-    const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=15);
-    if(c.length){const pp=pick(c.slice(0,12));const t=await dz('/playlist/'+pp.id+'/tracks?limit=300');tracks=t.data||[]}
-  }catch(e){}
-  if(tracks.length<10){try{const t=await dz('/search/track?limit=100&q='+encodeURIComponent(q));tracks=tracks.concat(t.data||[])}catch(e){}}
-  let list=tracks.filter(dzOk).map(dzTrack);
-  if(b.intl)list=list.filter(x=>!/[őűŐŰ]/.test(x.t+x.a));
+  const add=t=>{tracks=tracks.concat((t&&t.data)||[])};
+  if(noFilter){try{add(await dz('/chart/0/tracks?limit=100'))}catch(e){}}
+  else{
+    try{add(await dz('/search/track?order=RANKING&limit=100&q='+encodeURIComponent(q)))}catch(e){}
+    try{ /* a legnépszerűbb témába vágó listák egyike */
+      const pl=await dz('/search/playlist?limit=10&q='+encodeURIComponent(q));
+      const c=(pl.data||[]).filter(p=>(p.nb_tracks||0)>=15);
+      if(c.length){const pp=pick(c.slice(0,3));add(await dz('/playlist/'+pp.id+'/tracks?limit=200'))}
+    }catch(e){}
+  }
+  let list=tracks.filter(dzOk);
+  if(b.intl)list=list.filter(x=>!/[őűŐŰ]/.test((x.title||'')+((x.artist&&x.artist.name)||'')));
   const k=new Set();
-  return list.filter(x=>{if(seen.has(x.id)||k.has(x.id))return false;k.add(x.id);return true});
+  list=list.filter(x=>{const id='dz'+x.id;if(seen.has(id)||k.has(id))return false;k.add(id);return true});
+  list.sort((x,y)=>(y.rank||0)-(x.rank||0));
+  return list.slice(0,40).map(dzTrack); /* csak a legnépszerűbb 40, ezekből választ véletlenszerűen */
 }
 async function dzFresh(s){ /* friss előzetes link kell, mert a régiek lejárnak */
   const x=await dz('/track/'+s.dzid);if(!dzOk(x))return null;
@@ -392,7 +400,7 @@ async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az 
   ytMap[key]=c[0]?{dzid:c[0].id}:null;saveMap();return ytMap[key];
 }
 async function nextBasic(){
-  const key='dz|'+fKey();
+  const key='dz2|'+fKey();
   for(let tries=0;tries<5;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPoolDz();
     if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();
