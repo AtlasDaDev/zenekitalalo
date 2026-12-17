@@ -235,7 +235,7 @@ input::placeholder{color:var(--dim)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 19 · 1v1 mód</p>
+    <p class="hint" style="font-size:.72rem">Verzió 20</p>
   </section>
 </div>
 
@@ -243,7 +243,7 @@ input::placeholder{color:var(--dim)}
 const STAGES=[1,3,5,10,15,30];
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\s[-–—]\s.*(remaster|live|version|edit|mix).*$/i,'').replace(/\b(feat|ft|featuring|with)\b.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\s[-–—]\s.*(remaster|live|version|edit|mix).*$/i,'').replace(/\b(feat|ft|featuring)\b.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const fmt=x=>{x=Math.max(0,x);const m=Math.floor(x/60),r=x-m*60;return m+':'+(r<10?'0':'')+(x<10&&x%1?r.toFixed(1):Math.floor(r))};
 const WCOUNT=[2,3,3,5,6,9]; let WAVE=[];
@@ -369,16 +369,22 @@ async function fillPoolDz(){
 }
 async function dzFresh(s){ /* friss előzetes link kell, mert a régiek lejárnak */
   const x=await dz('/track/'+s.dzid);if(!dzOk(x))return null;
-  return {...s,preview:x.preview,art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
+  /* a megfejtés mindig az a dal, ami ténylegesen szól */
+  return {...s,a:(x.artist&&x.artist.name)||s.a,t:(x.title_short||x.title||s.t).trim(),preview:x.preview,art:(x.album&&(x.album.cover_big||x.album.cover_medium))||s.art||'',link:x.link||s.link||''};
 }
-async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren */
-  const key='dz|'+norm(e.a+' '+e.t);if(ytMap[key])return ytMap[key];
+async function resolveDz(e){ /* Spotify dal megkeresése a Deezeren: csak ha az előadó ÉS a cím is egyezik */
+  const key='dz2|'+(e.a+'|'+e.t).toLowerCase();if(ytMap[key]!==undefined)return ytMap[key];
+  const arts=String(e.a).split(/\s*,\s*/).map(norm).filter(Boolean);
   const first=e.a.split(',')[0].trim();
-  let r=await dz('/search/track?limit=10&q='+encodeURIComponent('artist:"'+first+'" track:"'+e.t+'"'));
-  if(!r.data||!r.data.length)r=await dz('/search/track?limit=10&q='+encodeURIComponent(first+' '+e.t));
+  let r=await dz('/search/track?limit=15&q='+encodeURIComponent('artist:"'+first+'" track:"'+e.t+'"'));
+  if(!r.data||!r.data.length)r=await dz('/search/track?limit=15&q='+encodeURIComponent(first+' '+e.t));
   const T=norm(e.t);
-  const c=(r.data||[]).filter(dzOk).sort((x,y)=>{const sc=z=>{const n=norm(z.title_short||z.title);return (n.includes(T)||T.includes(n)?0:50)+(e.dur?Math.abs(z.duration-e.dur)/5:0)};return sc(x)-sc(y)});
-  if(!c[0])return null;ytMap[key]={dzid:c[0].id};saveMap();return ytMap[key];
+  const titleOk=z=>{const n=norm(z.title_short||z.title||'');return n===T||close(n,T)};
+  const artOk=z=>{const n=norm((z.artist&&z.artist.name)||'');return arts.some(a=>a&&(n===a||n.includes(a)||a.includes(n)))};
+  const bad=z=>/\b(karaoke|instrumental|cover|tribute|made famous|originally performed)\b/i.test((z.title||'')+' '+((z.artist&&z.artist.name)||''));
+  const c=(r.data||[]).filter(z=>dzOk(z)&&titleOk(z)&&artOk(z)&&!bad(z))
+    .sort((x,y)=>(e.dur?Math.abs(x.duration-e.dur):0)-(e.dur?Math.abs(y.duration-e.dur):0));
+  ytMap[key]=c[0]?{dzid:c[0].id}:null;saveMap();return ytMap[key];
 }
 async function nextBasic(){
   const key='dz|'+fKey();
@@ -493,7 +499,7 @@ async function resolveYt(e){ /* Spotify dal megkeresése a YouTube-on */
   const c=(v.items||[]).filter(i=>i.status&&i.status.embeddable&&i.snippet.liveBroadcastContent==='none').map(i=>({id:i.id,dur:isoSec(i.contentDetails.duration),ti:norm(i.snippet.title)}));
   const T=norm(e.t);
   c.sort((x,y)=>{const sc=z=>(e.dur?Math.abs(z.dur-e.dur):0)+(z.ti.includes(T)?0:60)+(/\b(live|cover|karaoke|remix|lyrics)\b/.test(z.ti)?30:0);return sc(x)-sc(y)});
-  const best=c[0];if(!best)return null;
+  const best=c[0];if(!best||!best.ti.includes(T))return null; /* csak ha a videó címében benne van a dal címe */
   ytMap[k]={id:best.id,dur:best.dur};saveMap();return ytMap[k];
 }
 async function nextList(){
