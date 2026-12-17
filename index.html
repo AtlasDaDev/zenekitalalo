@@ -33,6 +33,17 @@ h2{font:600 1.05rem/1.2 var(--f-display);margin:0}
 .stats b{color:var(--ink);font-weight:500;font-size:1.05rem;display:block}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.filters{display:flex;flex-direction:column;gap:12px}
+.flabel{font:600 .78rem var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
+.flabel span{text-transform:none;letter-spacing:0;font-weight:400;margin-left:4px}
+.fsum{margin:0;font-size:.9rem}
+.fbox summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-weight:600}
+.fbox summary::-webkit-details-marker{display:none}
+.fbox summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.fbox[open] summary::after{content:"▴"}
+.fbox .filters{margin-top:12px}
+.chip{padding:6px 11px;font-size:.85rem}
+.fsum b{font-weight:700}
 .chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 .88rem var(--f-body);cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stages{display:flex;gap:4px;height:34px}
@@ -101,7 +112,14 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
   </header>
 
   <section class="panel" id="game" aria-label="Játék">
-    <div class="chips" id="cats" role="group" aria-label="Kategóriák"></div>
+    <details class="fbox" id="fbox"><summary><span class="flabel" style="margin:0">Szűrők</span> <span id="fSum2"></span></summary>
+    <div class="filters">
+      <div class="fgroup"><div class="flabel">Műfaj <span>több is választható</span></div><div class="chips" id="fGenre" role="group" aria-label="Műfaj"></div></div>
+      <div class="fgroup"><div class="flabel">Évtized <span>egy választható</span></div><div class="chips" id="fDecade" role="group" aria-label="Évtized"></div></div>
+      <div class="fgroup"><div class="flabel">Nyelv</div><div class="chips" id="fLang" role="group" aria-label="Nyelv"></div></div>
+      <p class="fsum" id="fSum"></p>
+      <button class="btn small" type="button" id="fDone" style="align-self:flex-start">Kész</button>
+    </div></details>
     <div class="ytbox"><div id="yt"></div><div class="cover" id="cover">Dal keresése…</div></div>
     <div class="stages" id="stages" aria-hidden="true"></div>
     <div class="player">
@@ -127,7 +145,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 6 · görgethető javaslatok</p>
+    <p class="hint" style="font-size:.75rem">Verzió 7 · kombinálható szűrők</p>
   </section>
 </div>
 
@@ -139,29 +157,43 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').re
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-/* Kategóriák: q = keresőkifejezések, y = feltöltési évek tartománya (véletlen év egy-egy kereséshez) */
-const CATS=[
-  {id:'mind',n:'Minden'},
-  {id:'pop',n:'Pop',q:['pop official music video','pop hits','best pop songs'],y:[2008,2024]},
-  {id:'rock',n:'Rock',q:['rock official video','classic rock hits','alternative rock hits','indie rock song'],y:[2008,2024]},
-  {id:'rap',n:'Hip-hop',q:['hip hop official video','rap hits','trap official video'],y:[2008,2024]},
-  {id:'dance',n:'Dance / EDM',q:['edm official video','dance music hits','house music official','eurodance hits'],y:[2008,2024]},
-  {id:'metal',n:'Metál',q:['heavy metal official video','metal hits','hard rock hits'],y:[2008,2024]},
-  {id:'rnb',n:'R&B / Soul',q:['r&b official video','soul music hits','neo soul song'],y:[2008,2024]},
-  {id:'country',n:'Country',q:['country music official video','country hits'],y:[2008,2024]},
-  {id:'latin',n:'Latin',q:['reggaeton official video','latin pop hits','salsa hits','bachata hits'],y:[2008,2024]},
-  {id:'kpop',n:'K-pop',q:['kpop official mv','k-pop hits'],y:[2012,2024]},
-  {id:'magyar',n:'Magyar',q:['magyar slágerek','magyar pop zene','magyar rock zene','magyar rap','magyar mulatós'],region:'HU',lang:'hu'},
-  {id:'70',n:'60-70-es évek',q:['60s hits','70s hits','70s rock classics','disco hits','motown hits']},
-  {id:'80',n:'80-as évek',q:['80s hits','80s pop songs','80s rock songs','80s new wave']},
-  {id:'90',n:'90-es évek',q:['90s hits','90s pop songs','90s rock songs','90s hip hop','90s dance hits']},
-  {id:'00',n:'2000-es évek',q:['2000s hits','2000s pop songs','2000s rock songs','2000s hip hop']},
-  {id:'10',n:'2010-es évek',q:['2010s hits','best songs of the 2010s','2010s pop songs']},
-  {id:'film',n:'Film / musical',q:['movie soundtrack song','film theme song','disney songs','musical songs','james bond theme']},
-  {id:'reggae',n:'Reggae / jazz',q:['reggae hits','jazz classics','smooth jazz song','blues classics']}
+/* Szűrők: minden kiválasztott feltételnek egyszerre kell teljesülnie (pl. magyar + rap + 2010-es évek).
+   en/hu = keresőszavak angol és magyar keresésnél */
+const GENRES=[
+  {id:'pop',n:'Pop',en:['pop'],hu:['pop']},
+  {id:'rock',n:'Rock',en:['rock'],hu:['rock']},
+  {id:'rap',n:'Hip-hop / Rap',en:['rap','hip hop'],hu:['rap','hip hop']},
+  {id:'dance',n:'Dance / EDM',en:['dance','edm','house'],hu:['dance','diszkó']},
+  {id:'metal',n:'Metál',en:['metal','heavy metal'],hu:['metal']},
+  {id:'rnb',n:'R&B / Soul',en:['r&b','soul'],hu:['r&b','soul']},
+  {id:'country',n:'Country',en:['country'],hu:['country']},
+  {id:'latin',n:'Latin / Reggaeton',en:['reggaeton','latin'],hu:['latin']},
+  {id:'kpop',n:'K-pop',en:['kpop'],hu:['kpop']},
+  {id:'indie',n:'Indie / Alternatív',en:['indie','alternative'],hu:['indie','alternatív']},
+  {id:'reggae',n:'Reggae',en:['reggae'],hu:['reggae']},
+  {id:'jazz',n:'Jazz / Blues',en:['jazz','blues'],hu:['jazz','blues']},
+  {id:'film',n:'Filmzene / Musical',en:['soundtrack','musical'],hu:['filmzene','musical']},
+  {id:'mulatos',n:'Mulatós',en:['mulatós'],hu:['mulatós']}
 ];
-let selCat=store.get('zk-cat')||'mind';
-if(!CATS.some(c=>c.id===selCat))selCat='mind';
+const DECADES=[
+  {id:'60',n:'60-as évek',en:'60s',hu:'60-as évek'},
+  {id:'70',n:'70-es évek',en:'70s',hu:'70-es évek'},
+  {id:'80',n:'80-as évek',en:'80s',hu:'80-as évek'},
+  {id:'90',n:'90-es évek',en:'90s',hu:'90-es évek'},
+  {id:'00',n:'2000-es évek',en:'2000s',hu:'2000-es évek'},
+  {id:'10',n:'2010-es évek',en:'2010s',hu:'2010-es évek',y:[2010,2019]},
+  {id:'20',n:'2020-as évek',en:'2020s',hu:'2020-as évek',y:[2020,2026]}
+];
+const LANGS=[{id:'any',n:'Bármilyen'},{id:'hu',n:'Csak magyar'},{id:'int',n:'Csak külföldi'}];
+let F=(()=>{try{const f=JSON.parse(store.get('zk-filter'));if(f&&Array.isArray(f.g))return f}catch(e){}return {g:[],d:null,l:'any'}})();
+F.g=F.g.filter(id=>GENRES.some(x=>x.id===id));if(!DECADES.some(x=>x.id===F.d))F.d=null;if(!LANGS.some(x=>x.id===F.l))F.l='any';
+const fKey=()=>F.g.slice().sort().join('+')+'|'+(F.d||'')+'|'+F.l;
+function fText(){
+  const p=[];if(F.l==='hu')p.push('magyar');if(F.l==='int')p.push('külföldi');
+  F.g.forEach(id=>p.push(GENRES.find(x=>x.id===id).n.toLowerCase()));
+  if(F.d)p.push(DECADES.find(x=>x.id===F.d).n);
+  return p.length?p.join(' · '):'bármilyen zene';
+}
 
 const apiKey='AIzaSyBOlKs8l1dqMj4D9cJ5tV67bApG3UuJZmE';
 let yt=null, ytReady=false, round=null, timer=null, raf=0, playing=false, t0=0, loading=false, retries=0;
@@ -189,26 +221,39 @@ function parse(item){
   else artist=(sn.channelTitle||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'').trim();
   return {id:item.id,a:artist,t:title,dur:isoSec(item.contentDetails.duration)};
 }
-async function fillPool(cat){
-  const y=cat.y?cat.y[0]+Math.floor(Math.random()*(cat.y[1]-cat.y[0]+1)):null;
+function buildSearch(){
+  const hu=F.l==='hu';
+  const parts=[];
+  if(hu)parts.push('magyar');
+  F.g.forEach(id=>parts.push(pick(GENRES.find(x=>x.id===id)[hu?'hu':'en'])));
+  const dec=F.d?DECADES.find(x=>x.id===F.d):null;
+  if(dec&&!dec.y)parts.push(hu?dec.hu:dec.en);
+  if(!F.g.length&&!dec)parts.push(hu?pick(['zene','slágerek','klip']):pick(['music','hits','songs']));
+  else parts.push(hu?pick(['','zene','klip']):pick(['','song','official video','hits']));
+  let y=null;
+  if(dec&&dec.y)y=[dec.y[0],dec.y[1]];
+  else if(!dec&&!hu){const r=2008+Math.floor(Math.random()*17);y=[r,r]} /* több változatosság: véletlen feltöltési év */
+  return {q:parts.filter(Boolean).join(' '),hu,y,intl:F.l==='int'};
+}
+async function fillPool(){
+  const b=buildSearch();
   const s=await api('search',{part:'snippet',type:'video',videoCategoryId:'10',videoEmbeddable:'true',videoSyndicated:'true',maxResults:50,
-    q:pick(cat.q),order:pick(['viewCount','relevance','relevance']),regionCode:cat.region||null,relevanceLanguage:cat.lang||null,
-    publishedAfter:y?y+'-01-01T00:00:00Z':null,publishedBefore:y?(y+1)+'-01-01T00:00:00Z':null});
+    q:b.q,order:pick(['viewCount','relevance','relevance']),regionCode:b.hu?'HU':(b.intl?'US':null),relevanceLanguage:b.hu?'hu':(b.intl?'en':null),
+    publishedAfter:b.y?b.y[0]+'-01-01T00:00:00Z':null,publishedBefore:b.y?(b.y[1]+1)+'-01-01T00:00:00Z':null});
   const ids=(s.items||[]).map(i=>i.id.videoId).filter(Boolean);
   if(!ids.length)return [];
   const v=await api('videos',{part:'snippet,contentDetails,status',id:ids.join(',')});
-  return (v.items||[]).filter(i=>i.status&&i.status.embeddable&&i.snippet.liveBroadcastContent==='none')
-    .map(parse).filter(x=>x.dur>=110&&x.dur<=480&&x.t&&!seen.has(x.id));
+  let list=(v.items||[]).filter(i=>i.status&&i.status.embeddable&&i.snippet.liveBroadcastContent==='none');
+  if(b.intl)list=list.filter(i=>!/^hu/i.test(i.snippet.defaultAudioLanguage||i.snippet.defaultLanguage||'')&&!/[őűŐŰ]/.test(i.snippet.title));
+  return list.map(parse).filter(x=>x.dur>=90&&x.dur<=540&&x.t&&!seen.has(x.id));
 }
 async function nextSong(){
-  const real=CATS.filter(c=>c.q);
-  for(let tries=0;tries<4;tries++){
-    const cat=selCat==='mind'?pick(real):real.find(c=>c.id===selCat);
-    const key=cat.id;
-    if(!pools[key]||!pools[key].length)pools[key]=await fillPool(cat);
-    if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);s.cat=cat.n;return s}
+  const key=fKey();
+  for(let tries=0;tries<3;tries++){
+    if(!pools[key]||!pools[key].length)pools[key]=await fillPool();
+    if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);s.cat=fText();return s}
   }
-  throw new Error('Nem találtam megfelelő dalt ebben a kategóriában, próbálj másikat.');
+  throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
 
 /* --- YouTube lejátszó --- */
@@ -246,6 +291,8 @@ function play(){
 }
 
 /* --- játékmenet --- */
+let fTimer=0;
+function filterChanged(){store.set('zk-filter',JSON.stringify(F));render();clearTimeout(fTimer);fTimer=setTimeout(()=>{retries=0;newRound()},900)}
 function showErr(m){$('err').hidden=false;$('err').textContent=m}
 async function newRound(silent){
   if(loading)return;loading=true;stopPlayback();
@@ -317,10 +364,12 @@ function forgive(){ /* ha a cím formátuma miatt nem fogadta el, de eltaláltad
 
 function render(){
   $('sScore').textContent=score;$('sSolved').textContent=solved+'/'+played;$('sStreak').textContent=streak;
-  const cats=$('cats');cats.innerHTML='';
-  CATS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c.n;
-    b.setAttribute('aria-pressed',String(c.id===selCat));
-    b.onclick=()=>{if(c.id===selCat)return;selCat=c.id;store.set('zk-cat',selCat);newRound()};cats.appendChild(b)});
+  const mk=(el,items,isOn,toggle)=>{el.innerHTML='';items.forEach(it=>{const b=document.createElement('button');b.type='button';b.className='chip';
+    b.textContent=it.n;b.setAttribute('aria-pressed',String(isOn(it)));b.onclick=()=>{toggle(it);filterChanged()};el.appendChild(b)})};
+  mk($('fGenre'),GENRES,it=>F.g.includes(it.id),it=>{F.g=F.g.includes(it.id)?F.g.filter(x=>x!==it.id):F.g.concat(it.id)});
+  mk($('fDecade'),[{id:null,n:'Bármikor'}].concat(DECADES),it=>F.d===it.id,it=>{F.d=it.id});
+  mk($('fLang'),LANGS,it=>F.l===it.id,it=>{F.l=it.id});
+  $('fSum').innerHTML='Most: <b>'+esc(fText())+'</b>';$('fSum2').textContent=fText();
   const st=$('stages');st.innerHTML='';
   STAGES.forEach((s,i)=>{
     const d=document.createElement('div');
@@ -426,6 +475,7 @@ $('guess').addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&sIdx>=0){e.preventDefault();e.stopImmediatePropagation();choose(sIdx)}
 });
 
+$('fDone').onclick=()=>{$('fbox').open=false};
 $('play').onclick=play;
 $('btnGuess').onclick=()=>submitGuess($('guess').value);
 $('btnSkip').onclick=skip;
