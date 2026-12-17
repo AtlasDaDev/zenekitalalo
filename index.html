@@ -10,7 +10,7 @@
 <title>Zenekitaláló</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
 <style>
-/* Egy keskeny játékoszlop: szakaszsáv, lejátszó, tippek, alatta a dallista. */
+/* Egy keskeny játékoszlop: kategóriák, YouTube lejátszó, szakaszsáv, tippek. */
 :root{
   --bg:#eceef3; --panel:#ffffff; --ink:#151823; --muted:#5d6377; --line:#d6d9e3;
   --accent:#e8431f; --accent-ink:#ffffff; --good:#1f9d5b; --bad:#c8334a; --track:#d9dce6;
@@ -32,13 +32,15 @@ h2{font:600 1.05rem/1.2 var(--f-display);margin:0}
 .stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:.85rem;color:var(--muted)}
 .stats b{color:var(--ink);font-weight:500;font-size:1.05rem;display:block}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 .88rem var(--f-body);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .stages{display:flex;gap:4px;height:34px}
 .stage{border-radius:6px;background:var(--track);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font:500 .72rem var(--f-mono);color:var(--muted);min-width:0}
 .stage.open{background:color-mix(in srgb,var(--accent) 22%,var(--track));color:var(--ink)}
 .stage .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);opacity:.9}
 .stage span{position:relative}
 .stage.cur{outline:2px solid var(--accent);outline-offset:1px}
-/* YouTube lejátszó: él, de takarja egy borító, hogy ne lehessen látni a címet */
 .ytbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
 .ytbox #yt,.ytbox iframe{position:absolute;inset:0;width:100%;height:100%}
 .cover{position:absolute;inset:0;background:linear-gradient(135deg,var(--ink),color-mix(in srgb,var(--ink) 70%,var(--accent)));display:grid;place-items:center;color:var(--bg);font:600 1rem var(--f-display);text-align:center;padding:12px;z-index:2}
@@ -61,25 +63,23 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 .slots li.right{border-style:solid;border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
 .slots li.right .t{color:var(--good);font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-.guess{position:relative;flex:1 1 220px;min-width:0}
-input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
-.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:200px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.18)}
-.sugg button{display:block;width:100%;text-align:left;padding:12px 14px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.guess{flex:1 1 220px;min-width:0}
+input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .btn{padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 .95rem var(--f-body);cursor:pointer}
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.small{padding:8px 12px;font-size:.85rem}
+.btn:disabled{opacity:.4}
 .result{border-radius:10px;padding:14px;font-weight:500}
 .result.win{background:color-mix(in srgb,var(--good) 14%,var(--panel));border:1px solid var(--good)}
 .result.lose{background:color-mix(in srgb,var(--bad) 12%,var(--panel));border:1px solid var(--bad)}
 .result .ans{font:800 1.3rem var(--f-display);display:block;margin-top:2px;overflow-wrap:anywhere}
+.result a{color:inherit;font-size:.85rem;font-weight:400}
 .opts{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
 .opts label{display:flex;gap:8px;align-items:center}
-.lib{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.lib li{display:flex;gap:8px;align-items:center;min-width:0}
-.lib .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.92rem}
-.hint{font-size:.85rem;color:var(--muted);margin:0}
-.msg{font-size:.85rem;color:var(--bad);margin:0}
-.tag{font:500 .7rem var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.hint{font-size:.88rem;color:var(--muted);margin:0}
+.hint ol{margin:6px 0 0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.msg{font-size:.88rem;color:var(--bad);margin:0;overflow-wrap:anywhere}
+details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
 </style>
 </head>
 <body>
@@ -93,8 +93,26 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px soli
     </div>
   </header>
 
-  <section class="panel" aria-label="Játék">
-    <div class="ytbox"><div id="yt"></div><div class="cover" id="cover">Találd ki, melyik dal ez</div></div>
+  <section class="panel" id="setup" hidden aria-label="YouTube kulcs beállítása">
+    <h2>Egyszeri beállítás: YouTube API kulcs</h2>
+    <p class="hint">A teljes YouTube-ból véletlenszerű dalt a YouTube saját keresője tud adni, ahhoz pedig kell egy ingyenes API kulcs. A kulcs csak ezen a telefonon marad elmentve.</p>
+    <ol class="hint" style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px">
+      <li>Nyisd meg: console.cloud.google.com, és hozz létre egy projektet.</li>
+      <li>APIs &amp; Services → Library → keresd meg a „YouTube Data API v3"-at → Enable.</li>
+      <li>Credentials → Create credentials → API key.</li>
+      <li>A kulcsnál Restrict key → Websites: <b>atlasdadev.github.io/*</b>, és API restriction: YouTube Data API v3.</li>
+      <li>Másold ki a kulcsot, és illeszd be ide.</li>
+    </ol>
+    <form id="keyForm" class="row" style="flex-direction:column">
+      <input type="password" id="keyIn" placeholder="API kulcs beillesztése" aria-label="YouTube API kulcs" autocomplete="off" autocapitalize="off">
+      <button class="btn primary" type="submit">Mentés és indulás</button>
+    </form>
+    <p class="msg" id="keyErr" hidden></p>
+  </section>
+
+  <section class="panel" id="game" aria-label="Játék">
+    <div class="chips" id="cats" role="group" aria-label="Kategóriák"></div>
+    <div class="ytbox"><div id="yt"></div><div class="cover" id="cover">Dal keresése…</div></div>
     <div class="stages" id="stages" aria-hidden="true"></div>
     <div class="player">
       <button class="play" id="play" aria-label="Részlet lejátszása" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg></button>
@@ -105,17 +123,15 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px soli
     </div>
     <ol class="slots" id="slots"></ol>
     <div id="controls" class="row">
-      <div class="guess">
-        <input type="text" id="guess" placeholder="Melyik dal ez?" autocomplete="off" autocapitalize="off" aria-label="Dal címe">
-        <div class="sugg" id="sugg" hidden></div>
-      </div>
+      <div class="guess"><input type="text" id="guess" placeholder="Melyik dal ez? (cím vagy előadó - cím)" autocomplete="off" autocapitalize="off" aria-label="Dal címe"></div>
       <button class="btn primary" id="btnGuess">Tippelek</button>
       <button class="btn" id="btnSkip">Kihagyom</button>
     </div>
     <div id="result" hidden></div>
     <div class="row">
       <button class="btn" id="btnReveal">Felfedés</button>
-      <button class="btn" id="btnNext" hidden>Következő dal</button>
+      <button class="btn" id="btnOk" hidden>Mégis eltaláltam</button>
+      <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <div class="opts">
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
@@ -123,64 +139,103 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px soli
     <p class="msg" id="err" hidden></p>
   </section>
 
-  <section class="panel" aria-label="Dallista">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <h2>Dallista <span class="tag" id="libCount"></span></h2>
-    </div>
-    <ul class="lib" id="lib"></ul>
-    <form id="addForm" class="row" style="flex-direction:column">
-      <input type="text" id="addUrl" placeholder="YouTube link beillesztése" aria-label="YouTube link" inputmode="url" autocomplete="off">
-      <input type="text" id="addTitle" placeholder="Előadó - Cím" aria-label="Előadó és cím" autocomplete="off">
-      <button class="btn" type="submit">Dal hozzáadása</button>
-    </form>
-    <p class="hint">A dalok listája ezen a telefonon marad elmentve. A cím mezőbe azt írd, amit a játékosoknak ki kell találniuk, például „Queen - Bohemian Rhapsody”. Elég lesz csak a címet beírni is a tippnél.</p>
-    <button class="btn small" id="btnReset" style="align-self:flex-start">Alaplista visszaállítása</button>
-  </section>
+  <details class="panel" id="settings">
+    <summary>Beállítások</summary>
+    <p class="hint" style="margin-top:12px">A játék a YouTube-on keres a kiválasztott kategóriában, és csak beágyazható zenei videókat használ. Egy keresés körülbelül 20 dalt ad, ezért a napi ingyenes keret bőven elég.</p>
+    <div class="row" style="margin-top:12px"><button class="btn small" id="btnKey">API kulcs cseréje</button></div>
+  </details>
 </div>
 
 <script>
 const STAGES=[1,3,5,10,15,30];
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/\b(feat|ft|featuring)\b.*$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
-const DEFAULTS=[
-  {id:'dQw4w9WgXcQ',a:'Rick Astley',t:'Never Gonna Give You Up'},
-  {id:'fJ9rUzIMcZQ',a:'Queen',t:'Bohemian Rhapsody'},
-  {id:'hTWKbfoikeg',a:'Nirvana',t:'Smells Like Teen Spirit'},
-  {id:'Zi_XLOBDo_Y',a:'Michael Jackson',t:'Billie Jean'},
-  {id:'FTQbiNvZqaY',a:'Toto',t:'Africa'},
-  {id:'djV11Xbc914',a:'a-ha',t:'Take On Me'},
-  {id:'1w7OgIMMRc4',a:"Guns N' Roses",t:"Sweet Child O' Mine"},
-  {id:'bx1Bh8ZvH84',a:'Oasis',t:'Wonderwall'},
-  {id:'OPf0YbXqDm0',a:'Mark Ronson ft. Bruno Mars',t:'Uptown Funk'},
-  {id:'JGwWNGJdvx8',a:'Ed Sheeran',t:'Shape of You'},
-  {id:'4NRXx6U8ABQ',a:'The Weeknd',t:'Blinding Lights'},
-  {id:'kJQP7kiw5Fk',a:'Luis Fonsi',t:'Despacito'},
-  {id:'9bZkp7q19f0',a:'PSY',t:'Gangnam Style'},
-  {id:'sOnqjkJTMaA',a:'Michael Jackson',t:'Thriller'}
+/* Kategóriák: q = keresőkifejezések, y = feltöltési évek tartománya (véletlen év egy-egy kereséshez) */
+const CATS=[
+  {id:'mind',n:'Minden'},
+  {id:'pop',n:'Pop',q:['pop official music video','pop hits','best pop songs'],y:[2008,2024]},
+  {id:'rock',n:'Rock',q:['rock official video','classic rock hits','alternative rock hits','indie rock song'],y:[2008,2024]},
+  {id:'rap',n:'Hip-hop',q:['hip hop official video','rap hits','trap official video'],y:[2008,2024]},
+  {id:'dance',n:'Dance / EDM',q:['edm official video','dance music hits','house music official','eurodance hits'],y:[2008,2024]},
+  {id:'metal',n:'Metál',q:['heavy metal official video','metal hits','hard rock hits'],y:[2008,2024]},
+  {id:'rnb',n:'R&B / Soul',q:['r&b official video','soul music hits','neo soul song'],y:[2008,2024]},
+  {id:'country',n:'Country',q:['country music official video','country hits'],y:[2008,2024]},
+  {id:'latin',n:'Latin',q:['reggaeton official video','latin pop hits','salsa hits','bachata hits'],y:[2008,2024]},
+  {id:'kpop',n:'K-pop',q:['kpop official mv','k-pop hits'],y:[2012,2024]},
+  {id:'magyar',n:'Magyar',q:['magyar slágerek','magyar pop zene','magyar rock zene','magyar rap','magyar mulatós'],region:'HU',lang:'hu'},
+  {id:'70',n:'60-70-es évek',q:['60s hits','70s hits','70s rock classics','disco hits','motown hits']},
+  {id:'80',n:'80-as évek',q:['80s hits','80s pop songs','80s rock songs','80s new wave']},
+  {id:'90',n:'90-es évek',q:['90s hits','90s pop songs','90s rock songs','90s hip hop','90s dance hits']},
+  {id:'00',n:'2000-es évek',q:['2000s hits','2000s pop songs','2000s rock songs','2000s hip hop']},
+  {id:'10',n:'2010-es évek',q:['2010s hits','best songs of the 2010s','2010s pop songs']},
+  {id:'film',n:'Film / musical',q:['movie soundtrack song','film theme song','disney songs','musical songs','james bond theme']},
+  {id:'reggae',n:'Reggae / jazz',q:['reggae hits','jazz classics','smooth jazz song','blues classics']}
 ];
-let songs=load();
-function load(){try{const r=JSON.parse(localStorage.getItem('zk-songs'));if(Array.isArray(r)&&r.length)return r}catch(e){}return DEFAULTS.slice()}
-function save(){try{localStorage.setItem('zk-songs',JSON.stringify(songs))}catch(e){}}
-const full=s=>s.a?s.a+' - '+s.t:s.t;
+let selCat=store.get('zk-cat')||'mind';
+if(!CATS.some(c=>c.id===selCat))selCat='mind';
 
-let yt=null, ytReady=false, round=null, timer=null, raf=0, playing=false, t0=0;
+let apiKey=store.get('zk-key')||'';
+let yt=null, ytReady=false, round=null, timer=null, raf=0, playing=false, t0=0, loading=false, retries=0;
 let score=0, solved=0, played=0, streak=0;
+const pools={}; const seen=new Set();
+
+/* --- YouTube Data API --- */
+async function api(path,params){
+  const u=new URL('https://www.googleapis.com/youtube/v3/'+path);
+  Object.entries({...params,key:apiKey}).forEach(([k,v])=>v!=null&&u.searchParams.set(k,v));
+  const r=await fetch(u);const j=await r.json();
+  if(!r.ok){const e=new Error(j.error&&j.error.message||('HTTP '+r.status));e.reason=j.error&&j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason;throw e}
+  return j;
+}
+const isoSec=d=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d||'');return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0};
+
+function clean(t){
+  return t.replace(/[\(\[][^\)\]]*(official|video|lyric|audio|hd|4k|mv|m\/v|visuali[sz]er|remaster|clip|music)[^\)\]]*[\)\]]/ig,'')
+          .replace(/\s*\|.*$/,'').replace(/\s+/g,' ').trim();
+}
+function parse(item){
+  const sn=item.snippet;let title=clean(sn.title);let artist='';
+  const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(title);
+  if(m){artist=m[1].trim();title=m[2].trim()}
+  else artist=(sn.channelTitle||'').replace(/\s*-\s*Topic$/i,'').replace(/VEVO$/i,'').trim();
+  return {id:item.id,a:artist,t:title,dur:isoSec(item.contentDetails.duration)};
+}
+async function fillPool(cat){
+  const y=cat.y?cat.y[0]+Math.floor(Math.random()*(cat.y[1]-cat.y[0]+1)):null;
+  const s=await api('search',{part:'snippet',type:'video',videoCategoryId:'10',videoEmbeddable:'true',videoSyndicated:'true',maxResults:50,
+    q:pick(cat.q),order:pick(['viewCount','relevance','relevance']),regionCode:cat.region||null,relevanceLanguage:cat.lang||null,
+    publishedAfter:y?y+'-01-01T00:00:00Z':null,publishedBefore:y?(y+1)+'-01-01T00:00:00Z':null});
+  const ids=(s.items||[]).map(i=>i.id.videoId).filter(Boolean);
+  if(!ids.length)return [];
+  const v=await api('videos',{part:'snippet,contentDetails,status',id:ids.join(',')});
+  return (v.items||[]).filter(i=>i.status&&i.status.embeddable&&i.snippet.liveBroadcastContent==='none')
+    .map(parse).filter(x=>x.dur>=110&&x.dur<=480&&x.t&&!seen.has(x.id));
+}
+async function nextSong(){
+  const real=CATS.filter(c=>c.q);
+  for(let tries=0;tries<4;tries++){
+    const cat=selCat==='mind'?pick(real):real.find(c=>c.id===selCat);
+    const key=cat.id;
+    if(!pools[key]||!pools[key].length)pools[key]=await fillPool(cat);
+    if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);s.cat=cat.n;return s}
+  }
+  throw new Error('Nem találtam megfelelő dalt ebben a kategóriában, próbálj másikat.');
+}
 
 /* --- YouTube lejátszó --- */
 const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
 window.onYouTubeIframeAPIReady=()=>{
   yt=new YT.Player('yt',{playerVars:{controls:0,disablekb:1,fs:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3},
-    events:{onReady:()=>{ytReady=true;newRound()},onStateChange:onState,onError:onErr}});
+    events:{onReady:()=>{ytReady=true;if(apiKey)newRound()},onStateChange:onState,onError:onErr}});
 };
-function onState(e){
-  if(e.data===1&&round&&round.armed){round.armed=false;startClock()}
-}
+function onState(e){if(e.data===1&&round&&round.armed){round.armed=false;startClock()}}
 function onErr(){
-  $('err').hidden=false;$('err').textContent='Ez a videó nem játszható be (letiltották vagy törölték), másik dalt választottam.';
-  if(round){songs=songs.filter(s=>s!==round.song);save();if(!songs.length){songs=DEFAULTS.slice()}}
-  newRound(true);
+  if(retries++<4){newRound(true)}
+  else{showErr('A YouTube nem engedi lejátszani a kiválasztott videókat. Próbálj másik kategóriát.');retries=0}
 }
 function stopPlayback(){
   clearTimeout(timer);cancelAnimationFrame(raf);playing=false;
@@ -200,32 +255,47 @@ function play(){
   if(!round||!ytReady)return;
   if(playing){stopPlayback();return}
   stopPlayback();
-  if(round.start==null){
-    const d=yt.getDuration();
-    round.start=($('rnd').checked&&d>40)?Math.floor(Math.random()*(d-36)):0;
-  }
   round.armed=true;
-  yt.seekTo(round.start,true);
-  yt.playVideo();
+  yt.seekTo(round.start,true);yt.playVideo();
   $('clipSub').textContent='Betöltés…';
 }
 
 /* --- játékmenet --- */
-function newRound(silent){
-  stopPlayback();
+function showErr(m){$('err').hidden=false;$('err').textContent=m}
+async function newRound(silent){
+  if(loading)return;loading=true;stopPlayback();
   if(!silent)$('err').hidden=true;
-  let pool=songs.filter(s=>!round||s!==round.song);if(!pool.length)pool=songs;
-  const song=pool[Math.floor(Math.random()*pool.length)];
-  round={song,start:null,stage:0,guesses:[],done:false,won:false,armed:false};
-  if(ytReady)yt.cueVideoById(song.id);
-  $('cover').classList.remove('off');
-  $('guess').value='';hideSugg();render();
+  round=null;$('cover').classList.remove('off');$('cover').textContent='Dal keresése…';$('guess').value='';render();
+  try{
+    const song=await nextSong();
+    const maxStart=Math.max(0,song.dur-36);
+    const start=$('rnd').checked&&maxStart>0?Math.floor(maxStart*(0.05+Math.random()*0.95)):0;
+    round={song,start,stage:0,guesses:[],done:false,won:false,armed:false};
+    $('cover').textContent='Találd ki, melyik dal ez';
+    yt.cueVideoById({videoId:song.id,startSeconds:start});
+  }catch(e){
+    if(e.reason==='keyInvalid'||e.reason==='ipRefererBlocked'||/API key/i.test(e.message)){
+      showErr('A YouTube nem fogadta el az API kulcsot ('+e.message+'). Ellenőrizd a beállításoknál.');
+    }else if(e.reason==='quotaExceeded'||e.reason==='dailyLimitExceeded'){
+      showErr('Mára elfogyott az ingyenes YouTube keret. Holnap újra működik.');
+    }else showErr(e.message);
+    $('cover').textContent='Nem sikerült dalt találni';
+  }
+  loading=false;render();
 }
 function accepted(s){
-  const a=[norm(full(s)),norm(s.t)];
-  if(s.a)a.push(norm(s.a+' '+s.t));
-  return a;
+  const v=[norm(s.t),norm(s.a+' '+s.t),norm(s.t+' '+s.a)];
+  return v.filter(Boolean);
 }
+function isMatch(guess,s){
+  const g=norm(guess);if(!g)return false;
+  const v=accepted(s);
+  if(v.includes(g))return true;
+  /* elfogadja a cím nagy részét is, ha elég hosszú (pl. a cím egy része nélkül) */
+  const t=norm(s.t);
+  return g.length>=5&&t.length>0&&(t.includes(g)&&g.length>=0.7*t.length||g.includes(t)&&t.length>=4);
+}
+const label=s=>s.a?s.a+' – '+s.t:s.t;
 function finish(won){
   round.done=true;round.won=won;played++;
   if(won){solved++;streak++;score+=STAGES.length-round.stage}else streak=0;
@@ -238,15 +308,24 @@ function advance(entry){
 }
 function submitGuess(text){
   if(!round||round.done)return;text=(text||'').trim();if(!text)return;
-  if(accepted(round.song).includes(norm(text))){round.guesses.push({t:text,k:'right'});finish(true)}
-  else{$('guess').value='';hideSugg();advance({t:text,k:'wrong'})}
+  if(isMatch(text,round.song)){round.guesses.push({t:text,k:'right'});finish(true)}
+  else{$('guess').value='';advance({t:text,k:'wrong'})}
 }
 function skip(){if(!round||round.done)return;advance({t:'Kihagyva',k:'skip'})}
 function reveal(){if(!round||round.done)return;finish(false)}
+function forgive(){ /* ha a cím formátuma miatt nem fogadta el, de eltaláltad */
+  if(!round||!round.done||round.won)return;
+  played--;streak=0;const st=Math.min(round.guesses.length-1,STAGES.length-1);
+  round.stage=Math.max(0,st);round.won=true;played++;solved++;streak=1;score+=STAGES.length-round.stage;render();
+}
 
 function render(){
+  $('setup').hidden=!!apiKey;$('game').hidden=!apiKey;$('settings').hidden=!apiKey;
   $('sScore').textContent=score;$('sSolved').textContent=solved+'/'+played;$('sStreak').textContent=streak;
-  $('libCount').textContent=songs.length+' dal';
+  const cats=$('cats');cats.innerHTML='';
+  CATS.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c.n;
+    b.setAttribute('aria-pressed',String(c.id===selCat));
+    b.onclick=()=>{if(c.id===selCat)return;selCat=c.id;store.set('zk-cat',selCat);newRound()};cats.appendChild(b)});
   const st=$('stages');st.innerHTML='';
   STAGES.forEach((s,i)=>{
     const d=document.createElement('div');
@@ -258,7 +337,7 @@ function render(){
   if(round){
     $('clipLabel').textContent=STAGES[round.stage]+' másodperc';
     if(!playing)$('clipSub').textContent=round.done?'Vége ennél a dalnál':'Nyomd meg a lejátszást';
-  }
+  }else{$('clipLabel').textContent=loading?'Keresés':'Nincs dal';if(!playing)$('clipSub').textContent=loading?'A YouTube-on keresek egy dalt':'Válassz kategóriát'}
   const sl=$('slots');sl.innerHTML='';
   for(let i=0;i<STAGES.length;i++){
     const g=round&&round.guesses[i];
@@ -269,61 +348,28 @@ function render(){
   $('controls').hidden=!round||done;
   $('btnReveal').hidden=!round||done;
   $('btnNext').hidden=!done;
+  $('btnOk').hidden=!(done&&!round.won);
   if(round&&!done){const n=STAGES[round.stage+1];$('btnSkip').textContent=n?('Kihagyom (+'+(n-STAGES[round.stage])+' mp)'):'Kihagyom'}
   const r=$('result');
   if(done){r.hidden=false;r.className='result '+(round.won?'win':'lose');
-    r.innerHTML=(round.won?'Eltaláltad, '+(STAGES.length-round.stage)+' pont.':'Nem sikerült. Ez volt:')+'<span class="ans">'+esc(full(round.song))+'</span>'}
+    r.innerHTML=(round.won?'Eltaláltad, '+(STAGES.length-round.stage)+' pont.':'Nem sikerült. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span><a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · '+esc(round.song.cat||'')}
   else r.hidden=true;
-  renderLib();
 }
-
-function hideSugg(){$('sugg').hidden=true}
-function showSugg(){
-  const q=norm($('guess').value),box=$('sugg');
-  if(!q){hideSugg();return}
-  const m=songs.filter(s=>norm(full(s)).includes(q)).slice(0,6);
-  if(!m.length){hideSugg();return}
-  box.innerHTML='';
-  m.forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=full(s);
-    b.addEventListener('pointerdown',e=>{e.preventDefault();submitGuess(full(s))});box.appendChild(b)});
-  box.hidden=false;
-}
-
-function renderLib(){
-  const ul=$('lib');ul.innerHTML='';
-  songs.forEach(s=>{
-    const li=document.createElement('li');
-    const nm=document.createElement('span');nm.className='nm';nm.textContent=full(s);
-    const rm=document.createElement('button');rm.className='btn small';rm.textContent='Törlés';rm.setAttribute('aria-label',full(s)+' törlése');
-    rm.onclick=()=>{if(songs.length<=1)return;songs=songs.filter(x=>x!==s);save();if(round&&round.song===s)newRound();else render()};
-    li.append(nm,rm);ul.appendChild(li);
-  });
-}
-function ytId(u){const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u.trim())?u.trim():null)}
-$('addUrl').addEventListener('change',async()=>{
-  const id=ytId($('addUrl').value);if(!id||$('addTitle').value)return;
-  try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
-    const j=await r.json();if(j.title&&!$('addTitle').value)$('addTitle').value=j.title.replace(/\s*[\(\[].*?(official|video|lyrics|audio|hd|4k).*?[\)\]]/ig,'').trim()}catch(e){}
-});
-$('addForm').addEventListener('submit',e=>{
-  e.preventDefault();
-  const id=ytId($('addUrl').value);const raw=$('addTitle').value.trim();
-  if(!id||!raw){$('err').hidden=false;$('err').textContent='Adj meg egy YouTube linket és egy címet.';return}
-  $('err').hidden=true;
-  const i=raw.indexOf(' - ');
-  songs.push(i>0?{id,a:raw.slice(0,i).trim(),t:raw.slice(i+3).trim()}:{id,a:'',t:raw});
-  save();$('addUrl').value='';$('addTitle').value='';render();
-});
-$('btnReset').onclick=()=>{songs=DEFAULTS.slice();save();newRound()};
 
 $('play').onclick=play;
 $('btnGuess').onclick=()=>submitGuess($('guess').value);
 $('btnSkip').onclick=skip;
 $('btnReveal').onclick=reveal;
-$('btnNext').onclick=()=>newRound();
-$('guess').addEventListener('input',showSugg);
-$('guess').addEventListener('blur',()=>setTimeout(hideSugg,150));
+$('btnOk').onclick=forgive;
+$('btnNext').onclick=()=>{retries=0;newRound()};
 $('guess').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitGuess($('guess').value)}});
+$('keyForm').addEventListener('submit',async e=>{
+  e.preventDefault();const k=$('keyIn').value.trim();if(!k)return;
+  apiKey=k;$('keyErr').hidden=true;
+  try{await api('videos',{part:'id',id:'dQw4w9WgXcQ'});store.set('zk-key',k);$('keyIn').value='';render();if(ytReady)newRound()}
+  catch(err){apiKey='';$('keyErr').hidden=false;$('keyErr').textContent='Nem működik ez a kulcs: '+err.message}
+});
+$('btnKey').onclick=()=>{apiKey='';store.set('zk-key','');for(const k in pools)delete pools[k];render()};
 render();
 </script>
 </body>
