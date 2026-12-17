@@ -137,7 +137,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
         <button class="btn primary" type="submit" id="plLoad">Betöltés</button>
       </form>
       <p class="plstat" id="plStat"></p>
-      <div class="row" id="spRow" hidden><button class="btn small" type="button" id="spLogin">Bejelentkezés Spotify-jal</button><button class="btn small" type="button" id="spLogout" hidden>Spotify kijelentkezés</button></div>
+      <div class="row" id="spRow" hidden style="align-items:center"><span class="plstat" id="spState"></span><button class="btn small" type="button" id="spLogin">Bejelentkezés Spotify-jal</button><button class="btn small" type="button" id="spLogout" hidden>Spotify kijelentkezés</button></div>
     </div>
     <details class="fbox" id="fbox"><summary><span class="flabel" style="margin:0">Szűrők</span> <span id="fSum2"></span></summary>
     <div class="filters">
@@ -173,7 +173,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 13</p>
+    <p class="hint" style="font-size:.75rem">Verzió 14</p>
   </section>
 </div>
 
@@ -408,8 +408,9 @@ function renderPl(){
   if(PL&&PL.items)showPl('Betöltve: <b>'+esc(PL.name)+'</b> · '+PL.items.length+' dal ('+(PL.src==='sp'?'Spotify, a dalokat a YouTube-on keresem meg':'YouTube')+')');
   else showPl('Illessz be egy YouTube (vagy YouTube Music) vagy Spotify lejátszási lista linket.');
   const isSp=PL&&PL.src==='sp'||/spotify/.test($('plUrl').value);
-  $('spRow').hidden=!isSp&&!spTok();
+  $('spRow').hidden=false; /* lista módban mindig látszik (a panel alap módban rejtve van) */
   $('spLogin').hidden=!!spTok();$('spLogout').hidden=!spTok();
+  $('spState').textContent=spTok()?'Spotify: bejelentkezve':'Spotify-listákhoz:';
 }
 async function loadList(url){
   const l=parseList(url);
