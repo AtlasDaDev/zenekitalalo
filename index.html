@@ -203,7 +203,7 @@ input::placeholder{color:var(--dim)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 15 · üveg, éjszaka</p>
+    <p class="hint" style="font-size:.72rem">Verzió 16 · üveg, éjszaka</p>
   </section>
 </div>
 
@@ -260,14 +260,19 @@ function fText(){
 const apiKey='AIzaSyBOlKs8l1dqMj4D9cJ5tV67bApG3UuJZmE';
 let yt=null, ytReady=false, round=null, timer=null, raf=0, playing=false, t0=0, loading=false, retries=0;
 let score=0, solved=0, played=0, streak=0;
-const pools={}; const seen=new Set();
+/* a keresési eredmények a telefonon megmaradnak, így egy újratöltés nem kerül újabb keresésbe */
+const pools=(()=>{try{return JSON.parse(store.get('zk-pools'))||{}}catch(e){return {}}})();
+const seen=new Set((()=>{try{return JSON.parse(store.get('zk-seen'))||[]}catch(e){return []}})());
+function savePools(){store.set('zk-pools',JSON.stringify(pools));store.set('zk-seen',JSON.stringify([...seen].slice(-800)))}
 
 /* --- YouTube Data API --- */
 async function api(path,params){
   const u=new URL('https://www.googleapis.com/youtube/v3/'+path);
   Object.entries({...params,key:apiKey}).forEach(([k,v])=>v!=null&&u.searchParams.set(k,v));
   const r=await fetch(u);const j=await r.json();
-  if(!r.ok){const e=new Error(j.error&&j.error.message||('HTTP '+r.status));e.reason=j.error&&j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason;throw e}
+  if(!r.ok){const e=new Error(j.error&&j.error.message||('HTTP '+r.status));e.reason=j.error&&j.error.errors&&j.error.errors[0]&&j.error.errors[0].reason;if(e.reason==='quotaExceeded'||e.reason==='dailyLimitExceeded'||e.reason==='rateLimitExceeded'||/quota/i.test(e.message)){
+    e.quota=true;e.message='Mára elfogyott a YouTube napi ingyenes keresési kerete. Holnap reggel 9 körül újraindul. Addig a Lejátszási lista mód YouTube-listákkal működik, mert az alig fogyaszt keretet.'}
+  throw e}
   return j;
 }
 const isoSec=d=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d||'');return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0};
@@ -313,7 +318,7 @@ async function nextBasic(){
   const key=fKey();
   for(let tries=0;tries<3;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPool();
-    if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);s.cat=fText();return s}
+    if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();s.cat=fText();return s}
   }
   throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
@@ -524,8 +529,8 @@ async function newRound(silent){
   }catch(e){
     if(e.reason==='keyInvalid'||e.reason==='ipRefererBlocked'||/API key/i.test(e.message)){
       showErr('A YouTube nem fogadta el az API kulcsot ('+e.message+'). Ellenőrizd a Google Cloud Console-ban a kulcs korlátozásait.');
-    }else if(e.reason==='quotaExceeded'||e.reason==='dailyLimitExceeded'){
-      showErr('Mára elfogyott az ingyenes YouTube keret. Holnap újra működik.');
+    }else if(e.quota){
+      showErr(e.message);
     }else if(e.soft){$('coverMsg').textContent='Válassz lejátszási listát';$('err').hidden=true;loading=false;render();return}
     else showErr(e.message);
     $('coverMsg').textContent='Nem sikerült dalt találni';
