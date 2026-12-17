@@ -127,6 +127,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
+    <p class="hint" style="font-size:.75rem">Verzió 4 · javaslatokkal</p>
   </section>
 </div>
 
@@ -351,7 +352,7 @@ function render(){
 }
 
 /* --- javaslatok gépelés közben (iTunes dalkereső, nem kell hozzá kulcs) --- */
-let sTimer=0, sCtl=null, sItems=[], sIdx=-1, sSeq=0;
+let sTimer=0, sItems=[], sIdx=-1, sSeq=0;
 function hideSugg(){$('sugg').hidden=true;$('guess').setAttribute('aria-expanded','false');sIdx=-1}
 function drawSugg(state){
   const box=$('sugg');box.innerHTML='';
@@ -359,29 +360,47 @@ function drawSugg(state){
   sItems.forEach((it,i)=>{
     const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.id='sg'+i;
     b.setAttribute('aria-selected',String(i===sIdx));
-    b.innerHTML='<span class="tr">'+esc(it.track)+'</span><span class="ar">'+esc(it.artist)+'</span>';
+    b.innerHTML='<span class="tr">'+esc(it.track)+'</span>'+(it.artist?'<span class="ar">'+esc(it.artist)+'</span>':'');
     b.addEventListener('pointerdown',e=>{e.preventDefault();choose(i)});
     box.appendChild(b);
   });
   box.hidden=!state&&!sItems.length;$('guess').setAttribute('aria-expanded',String(!box.hidden));
 }
-function choose(i){const it=sItems[i];if(!it)return;const txt=it.artist+' - '+it.track;$('guess').value=txt;sItems=[];hideSugg();submitGuess(txt,it)}
+function choose(i){const it=sItems[i];if(!it)return;const txt=it.artist?it.artist+' - '+it.track:it.track;$('guess').value=txt;sItems=[];hideSugg();submitGuess(txt,it)}
+function jsonp(url,ms){
+  return new Promise((res,rej)=>{
+    const cb='zkcb'+Date.now()+Math.floor(Math.random()*1e6);const sc=document.createElement('script');
+    const done=()=>{delete window[cb];sc.remove();clearTimeout(t)};
+    const t=setTimeout(()=>{done();rej(new Error('timeout'))},ms||6000);
+    window[cb]=d=>{done();res(d)};sc.onerror=()=>{done();rej(new Error('load'))};
+    sc.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(sc);
+  });
+}
+async function fromItunes(q){
+  const j=await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=15&term='+encodeURIComponent(q));
+  const out=[],seenK=new Set();
+  for(const x of j.results||[]){
+    const tr=(x.trackName||'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim(), ar=x.artistName||'';
+    const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
+    out.push({track:tr,artist:ar});if(out.length>=7)break;
+  }
+  return out;
+}
+async function fromYoutube(q){ /* tartalék: a YouTube saját keresési javaslatai */
+  const j=await jsonp('https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=hu&q='+encodeURIComponent(q));
+  return (j[1]||[]).slice(0,7).map(x=>{const t=Array.isArray(x)?x[0]:x;const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(t);
+    return m?{track:m[2],artist:m[1]}:{track:t,artist:''}});
+}
 async function fetchSugg(q){
   const my=++sSeq;
-  if(sCtl)sCtl.abort();sCtl=new AbortController();
-  drawSugg('Keresés…');
-  try{
-    const u='https://itunes.apple.com/search?media=music&entity=song&limit=12&country=HU&term='+encodeURIComponent(q);
-    const r=await fetch(u,{signal:sCtl.signal});const j=await r.json();
-    if(my!==sSeq)return;
-    const seenK=new Set();sItems=[];
-    for(const x of j.results||[]){
-      const tr=(x.trackName||'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim(), ar=x.artistName||'';
-      const k=norm(tr)+'|'+norm(ar);if(!tr||seenK.has(k))continue;seenK.add(k);
-      sItems.push({track:tr,artist:ar});if(sItems.length>=7)break;
-    }
-    sIdx=-1;drawSugg(sItems.length?'':'Nincs találat, a beírt szöveget is beküldheted');
-  }catch(e){if(e.name!=='AbortError'&&my===sSeq){sItems=[];hideSugg()}}
+  sItems=[];drawSugg('Keresés…');
+  let items=[];
+  try{items=await fromItunes(q)}catch(e){}
+  if(my!==sSeq)return;
+  if(!items.length){try{items=await fromYoutube(q)}catch(e){}}
+  if(my!==sSeq)return;
+  sItems=items;sIdx=-1;
+  drawSugg(items.length?'':'Nincs találat, a beírt szöveget is beküldheted');
 }
 $('guess').addEventListener('input',()=>{
   clearTimeout(sTimer);const q=$('guess').value.trim();
