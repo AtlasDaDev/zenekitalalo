@@ -164,7 +164,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 9 · javaslatok a listából</p>
+    <p class="hint" style="font-size:.75rem">Verzió 10 · Spotify-listák</p>
   </section>
 </div>
 
@@ -276,7 +276,7 @@ async function nextBasic(){
 }
 
 /* ===== Lejátszási lista mód ===== */
-const SPOTIFY_CLIENT_ID='';  /* a Spotify fejlesztői appod Client ID-ja */
+const SPOTIFY_CLIENT_ID='ad19199c08ea4030ae90871fb0819e09';  /* a Spotify fejlesztői appod Client ID-ja */
 const REDIRECT=location.origin+location.pathname;
 let mode=store.get('zk-mode')==='list'?'list':'basic';
 let PL=(()=>{try{return JSON.parse(store.get('zk-pl'))}catch(e){return null}})(); /* {name,src,url,items:[...]} */
