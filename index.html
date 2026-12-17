@@ -164,7 +164,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 8 · lejátszási lista mód</p>
+    <p class="hint" style="font-size:.75rem">Verzió 9 · javaslatok a listából</p>
   </section>
 </div>
 
@@ -613,6 +613,13 @@ async function fromDeezer(q){
 const nonEmpty=f=>f.then(r=>{if(!r.length)throw new Error('üres');return r});
 async function fetchSugg(q){
   const my=++sSeq;
+  if(mode==='list'&&PL&&PL.items&&PL.items.length){ /* lista módban csak a lista dalaiból ajánl */
+    const nq=norm(q);const seenK=new Set();
+    sItems=PL.items.filter(x=>norm(x.t+' '+x.a).includes(nq)||norm(x.a+' '+x.t).includes(nq))
+      .filter(x=>{const k=norm(x.t)+'|'+norm(x.a);if(seenK.has(k))return false;seenK.add(k);return true})
+      .slice(0,15).map(x=>({track:x.t,artist:x.a}));
+    sIdx=-1;drawSugg(sItems.length?'':'Nincs ilyen dal a listában');return;
+  }
   sItems=[];drawSugg('Keresés…');
   let items=[];
   /* több forrás párhuzamosan, az első használható válasz nyer */
