@@ -79,6 +79,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-of
 .slots li.wrong .t{color:var(--bad)}
 .slots li.right{border-style:solid;border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
 .slots li.right .t{color:var(--good);font-weight:700}
+.slots li.part{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.slots li .note{margin-left:auto;flex:none;font:500 .75rem var(--f-mono);color:var(--good)}
+.got{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.got .g{font:500 .8rem var(--f-mono);padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.got .g.ok{border-color:var(--good);color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
+.got .gh{font-size:.78rem;color:var(--muted)}
+.result.half{background:color-mix(in srgb,var(--accent) 12%,var(--panel));border:1px solid var(--accent)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .guess{flex:1 1 220px;min-width:0;position:relative}
 .sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:min(320px,45vh);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -149,6 +156,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       </div>
     </div>
     <ol class="slots" id="slots"></ol>
+    <div class="got" id="got" hidden></div>
     <div id="controls" class="row">
       <div class="guess"><input type="text" id="guess" placeholder="Melyik dal ez? (cím vagy előadó - cím)" autocomplete="off" autocapitalize="off" aria-label="Dal címe" role="combobox" aria-autocomplete="list" aria-controls="sugg" aria-expanded="false"><div class="sugg" id="sugg" role="listbox" hidden></div></div>
       <button class="btn primary" id="btnGuess">Tippelek</button>
@@ -164,7 +172,7 @@ details summary{cursor:pointer;font:600 1.05rem var(--f-display)}
       <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.75rem">Verzió 11 · Spotify-listák</p>
+    <p class="hint" style="font-size:.75rem">Verzió 12 · előadó + cím pontozás</p>
   </section>
 </div>
 
@@ -487,51 +495,53 @@ async function newRound(silent){
   }
   loading=false;render();
 }
-function accepted(s){
-  const v=[norm(s.t),norm(s.a+' '+s.t),norm(s.t+' '+s.a)];
-  return v.filter(Boolean);
-}
 function close(a,b){ /* egyik tartalmazza a másikat, és nagyjából ugyanakkorák */
   if(!a||!b)return false;if(a===b)return true;
   const [x,y]=a.length<b.length?[a,b]:[b,a];
   return x.length>=4&&y.includes(x)&&x.length>=0.6*y.length;
 }
-function isMatch(guess,s,pickd){
-  if(pickd){ /* a javaslatokból választott dal: a címet hasonlítjuk, az előadót csak ha a címben nincs benne */
-    const tr=norm(pickd.track), T=norm(s.t), full=norm(s.a+' '+s.t);
-    if(close(tr,T))return true;
-    if(full.includes(tr)&&tr.length>=4&&(!pickd.artist||full.includes(norm(pickd.artist).split(' ')[0])))return true;
-  }
-  const g=norm(guess);if(!g)return false;
-  const v=accepted(s);
-  if(v.includes(g))return true;
-  /* elfogadja a cím nagy részét is, ha elég hosszú (pl. a cím egy része nélkül) */
-  const t=norm(s.t);
-  return g.length>=5&&t.length>0&&(t.includes(g)&&g.length>=0.7*t.length||g.includes(t)&&t.length>=4);
+/* Pontozás: előadó és cím külön számít. Mindkettő = 2 pont, csak az egyik = 1 pont. */
+function artistsOf(s){
+  return String(s.a||'').split(/\s*(?:,|&|\+|\bx\b|\bfeat\.?|\bft\.?|\band\b|\bés\b)\s*/i).map(norm).filter(x=>x.length>=2);
+}
+function check(text,s,pickd){
+  const T=norm(s.t), A=artistsOf(s);
+  const artOk=str=>{const n=norm(str);if(!n)return false;return A.some(a=>close(n,a)||(a.length>=3&&new RegExp('(^| )'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( |$)').test(n)))};
+  const titOk=str=>{const n=norm(str);if(!n||!T)return false;return close(n,T)||(T.length>=3&&n.includes(T))};
+  if(pickd)return {a:artOk(pickd.artist||''),t:titOk(pickd.track||'')};
+  const m=/^(.+?)\s+[-–—]\s+(.+)$/.exec(text);
+  if(m)return {a:artOk(m[1])||artOk(m[2]),t:titOk(m[2])||titOk(m[1])};
+  return {a:artOk(text),t:titOk(text)};
 }
 const label=s=>s.a?s.a+' – '+s.t:s.t;
-function finish(won){
-  round.done=true;round.won=won;played++;
-  if(won){solved++;streak++;score+=STAGES.length-round.stage}else streak=0;
+function finish(){
+  round.done=true;played++;
+  round.pts=(round.gotA?1:0)+(round.gotT?1:0);
+  round.won=round.pts===2;
+  score+=round.pts;
+  if(round.won){solved++;streak++}else streak=0;
   stopPlayback();$('cover').classList.add('off');render();
 }
 function advance(entry){
   round.guesses.push(entry);
-  if(round.stage>=STAGES.length-1){finish(false);return}
+  if(round.stage>=STAGES.length-1){finish();return}
   round.stage++;render();play();
 }
 function submitGuess(text,pickd){
   if(!round||round.done)return;text=(text||'').trim();if(!text)return;
-  hideSugg();
-  if(isMatch(text,round.song,pickd)){round.guesses.push({t:text,k:'right'});finish(true)}
-  else{$('guess').value='';advance({t:text,k:'wrong'})}
+  hideSugg();$('guess').value='';
+  const r=check(text,round.song,pickd);
+  const newA=r.a&&!round.gotA, newT=r.t&&!round.gotT;
+  if(r.a)round.gotA=true;if(r.t)round.gotT=true;
+  if(round.gotA&&round.gotT){round.guesses.push({t:text,k:'right',n:'előadó ✓ cím ✓'});finish();return}
+  if(newA||newT){advance({t:text,k:'part',n:newA?'előadó ✓':'cím ✓'});return}
+  advance({t:text,k:'wrong'});
 }
 function skip(){if(!round||round.done)return;advance({t:'Kihagyva',k:'skip'})}
-function reveal(){if(!round||round.done)return;finish(false)}
-function forgive(){ /* ha a cím formátuma miatt nem fogadta el, de eltaláltad */
+function reveal(){if(!round||round.done)return;finish()}
+function forgive(){ /* ha a gép nem fogadta el, de tényleg eltaláltad mindkettőt */
   if(!round||!round.done||round.won)return;
-  played--;streak=0;const st=Math.min(round.guesses.length-1,STAGES.length-1);
-  round.stage=Math.max(0,st);round.won=true;played++;solved++;streak=1;score+=STAGES.length-round.stage;render();
+  score+=2-round.pts;round.pts=2;round.gotA=round.gotT=true;round.won=true;solved++;streak++;render();
 }
 
 function render(){
@@ -558,17 +568,20 @@ function render(){
   for(let i=0;i<STAGES.length;i++){
     const g=round&&round.guesses[i];
     const li=document.createElement('li');li.className=g?g.k:'';
-    li.innerHTML='<span class="n">'+STAGES[i]+'″</span><span class="t">'+(g?esc(g.t):'')+'</span>';sl.appendChild(li);
+    li.innerHTML='<span class="n">'+STAGES[i]+'″</span><span class="t">'+(g?esc(g.t):'')+'</span>'+(g&&g.n?'<span class="note">'+g.n+'</span>':'');sl.appendChild(li);
   }
   const done=round&&round.done;
   $('controls').hidden=!round||done;
   $('btnReveal').hidden=!round||done;
   $('btnNext').hidden=!done;
   $('btnOk').hidden=!(done&&!round.won);
+  const got=$('got');got.hidden=!round||done;
+  if(round&&!done)got.innerHTML='<span class="g'+(round.gotA?' ok':'')+'">Előadó '+(round.gotA?'✓':'?')+'</span><span class="g'+(round.gotT?' ok':'')+'">Cím '+(round.gotT?'✓':'?')+'</span><span class="gh">mindkettő = 2 pont, egyik = 1 pont</span>';
   if(round&&!done){const n=STAGES[round.stage+1];$('btnSkip').textContent=n?('Kihagyom (+'+(n-STAGES[round.stage])+' mp)'):'Kihagyom'}
   const r=$('result');
   if(done){r.hidden=false;r.className='result '+(round.won?'win':'lose');
-    r.innerHTML=(round.won?'Eltaláltad, '+(STAGES.length-round.stage)+' pont.':'Nem sikerült. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span><a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · '+esc(round.song.cat||'')}
+    r.className='result '+(round.pts===2?'win':round.pts===1?'half':'lose');
+    r.innerHTML=(round.pts===2?'Telitalálat, +2 pont!':round.pts===1?('Félig sikerült: '+(round.gotA?'az előadó':'a cím')+' stimmelt, +1 pont. Ez volt:'):'Nem sikerült, 0 pont. Ez volt:')+'<span class="ans">'+esc(label(round.song))+'</span><a href="https://www.youtube.com/watch?v='+round.song.id+'" target="_blank" rel="noopener">Megnyitás a YouTube-on</a> · '+esc(round.song.cat||'')}
   else r.hidden=true;
 }
 
