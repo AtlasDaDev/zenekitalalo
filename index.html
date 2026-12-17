@@ -240,7 +240,7 @@ input::placeholder{color:var(--dim)}
       <button class="btn primary" id="btnNext" hidden>Következő dal</button>
     </div>
     <p class="msg" id="err" hidden></p>
-    <p class="hint" style="font-size:.72rem">Verzió 26</p>
+    <p class="hint" style="font-size:.72rem">Verzió 27</p>
   </section>
 </div>
 
@@ -382,7 +382,7 @@ async function fillPoolDz(){
     if(tracks.length>=20)break;
   }
   let list=tracks.filter(dzOk).map(dzTrack);
-  if(F.l==='int')list=list.filter(x=>!/[őűŐŰ]/.test(x.t+x.a));
+  if(F.l!=='any')list=list.filter(x=>{const h=huMap[norm(x.a)];return h===undefined||(F.l==='hu'?h:!h)}); /* már ismert előadók szűrése */
   const k=new Set();
   return list.filter(x=>{if(seen.has(x.id)||k.has(x.id))return false;k.add(x.id);return true});
 }
@@ -415,13 +415,40 @@ async function decadeOk(f){
   if(type==='compile')return false;
   return year>=from&&year<=to;
 }
+/* Magyar-e az előadó? A MusicBrainz zenei adatbázis megmondja az előadó országát (ingyenes, kulcs nélkül).
+   Az eredményt a telefon megjegyzi, így egy előadót csak egyszer kell megnézni. */
+const huMap=(()=>{try{return JSON.parse(store.get('zk-hu'))||{}}catch(e){return {}}})();
+let mbLast=0;
+const HU_WORDS=/\b(a|az|és|nem|vagy|egy|én|te|mi|ti|ők|ha|csak|még|már|nincs|van|volt|lesz|szeret|szív|éjjel|nap|ma|holnap|soha|mindig|minden|vagyok|vagy|vele|nélküled|neked|nekem|hogy|mert|amit|aki|itt|ott|haza|élet|szerelem)\b/i;
+function huText(t){return /[őűŐŰ]/.test(t)||(/[áéíóöúü]/i.test(t)&&HU_WORDS.test(t))}
+async function isHu(f){
+  const key=norm(f.a);if(!key)return huText(f.t);
+  if(huMap[key]!==undefined)return huMap[key];
+  if(/[őűŐŰ]/.test(f.a)){huMap[key]=true;store.set('zk-hu',JSON.stringify(huMap));return true}
+  let res=null;
+  try{
+    const wait=1100-(Date.now()-mbLast);if(wait>0)await new Promise(r=>setTimeout(r,wait));mbLast=Date.now();
+    const r=await fetch('https://musicbrainz.org/ws/2/artist/?fmt=json&limit=5&query='+encodeURIComponent('artist:"'+f.a.split(/,|&| feat/i)[0].trim()+'"'));
+    const j=await r.json();
+    const first=norm(f.a.split(/,|&| feat/i)[0]);
+    const c=(j.artists||[]).filter(x=>(x.score||0)>=85&&norm(x.name)===first);
+    const isHuA=x=>x.country==='HU'||/hungary|magyarország/i.test((x.area&&x.area.name)||'')||/budapest|hungary|debrecen|szeged|pécs|győr|miskolc/i.test((x['begin-area']&&x['begin-area'].name)||'');
+    if(c.some(isHuA))res=true;else if(c.some(x=>x.country||x.area))res=false;
+  }catch(e){}
+  if(res===null)res=huText(f.t+' '+f.a); /* ha az adatbázis nem tudja: a cím nyelve alapján */
+  huMap[key]=res;store.set('zk-hu',JSON.stringify(huMap));return res;
+}
+async function langOk(f){
+  if(F.l==='any')return true;
+  const hu=await isHu(f);return F.l==='hu'?hu:!hu;
+}
 async function nextBasic(){
   const key='dzp|'+fKey();
-  for(let tries=0;tries<14;tries++){
+  for(let tries=0;tries<25;tries++){
     if(!pools[key]||!pools[key].length)pools[key]=await fillPoolDz();
     if(pools[key].length){const i=Math.floor(Math.random()*pools[key].length);const s=pools[key].splice(i,1)[0];seen.add(s.id);savePools();
       const f=await dzFresh(s).catch(()=>null);
-      if(f){f.cat=fText();return f}}
+      if(f&&await langOk(f)){f.cat=fText();return f}}
   }
   throw new Error('Ezzel a szűrővel nem találtam lejátszható dalt. Próbálj kevesebb feltételt.');
 }
