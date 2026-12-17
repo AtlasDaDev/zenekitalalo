@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12141c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Zenekitaláló">
+<title>Zenekitaláló</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Egy keskeny játékoszlop: szakaszsáv, lejátszó, tippek, alatta a dallista. */
+:root{
+  --bg:#eceef3; --panel:#ffffff; --ink:#151823; --muted:#5d6377; --line:#d6d9e3;
+  --accent:#e8431f; --accent-ink:#ffffff; --good:#1f9d5b; --bad:#c8334a; --track:#d9dce6;
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12141c; --panel:#1b1e29; --ink:#eef0f7; --muted:#9aa1b8; --line:#2c3040;
+  --accent:#ff6a45; --accent-ink:#160a06; --good:#3dd185; --bad:#ff6b83; --track:#2a2e3d; color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.45}
+.wrap{max-width:640px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(56px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:20px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+h1{font:800 2rem/1 var(--f-display);letter-spacing:-.02em;margin:0}
+h2{font:600 1.05rem/1.2 var(--f-display);margin:0}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:.85rem;color:var(--muted)}
+.stats b{color:var(--ink);font-weight:500;font-size:1.05rem;display:block}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.stages{display:flex;gap:4px;height:34px}
+.stage{border-radius:6px;background:var(--track);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font:500 .72rem var(--f-mono);color:var(--muted);min-width:0}
+.stage.open{background:color-mix(in srgb,var(--accent) 22%,var(--track));color:var(--ink)}
+.stage .fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--accent);opacity:.9}
+.stage span{position:relative}
+.stage.cur{outline:2px solid var(--accent);outline-offset:1px}
+/* YouTube lejátszó: él, de takarja egy borító, hogy ne lehessen látni a címet */
+.ytbox{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+.ytbox #yt,.ytbox iframe{position:absolute;inset:0;width:100%;height:100%}
+.cover{position:absolute;inset:0;background:linear-gradient(135deg,var(--ink),color-mix(in srgb,var(--ink) 70%,var(--accent)));display:grid;place-items:center;color:var(--bg);font:600 1rem var(--f-display);text-align:center;padding:12px;z-index:2}
+.cover.off{display:none}
+.player{display:flex;align-items:center;gap:16px}
+.play{width:72px;height:72px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;display:grid;place-items:center;flex:none;-webkit-tap-highlight-color:transparent}
+.play svg{width:28px;height:28px;fill:currentColor}
+.play:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.pinfo{min-width:0;flex:1}
+.pinfo .big{font:600 1.15rem var(--f-display)}
+.pinfo .sub{font:400 .85rem var(--f-mono);color:var(--muted)}
+.slots{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.slots li{border:1px dashed var(--line);border-radius:8px;padding:8px 12px;font-size:.92rem;display:flex;gap:10px;align-items:center;min-height:38px;min-width:0}
+.slots li .n{font:500 .75rem var(--f-mono);color:var(--muted);width:3ch;flex:none}
+.slots li .t{overflow-wrap:anywhere;min-width:0}
+.slots li.skip .t{color:var(--muted);font-style:italic}
+.slots li.wrong{border-style:solid;border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+.slots li.wrong .t{color:var(--bad)}
+.slots li.right{border-style:solid;border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--panel))}
+.slots li.right .t{color:var(--good);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.guess{position:relative;flex:1 1 220px;min-width:0}
+input[type=text]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:200px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.sugg button{display:block;width:100%;text-align:left;padding:12px 14px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.btn{padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 .95rem var(--f-body);cursor:pointer}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.small{padding:8px 12px;font-size:.85rem}
+.result{border-radius:10px;padding:14px;font-weight:500}
+.result.win{background:color-mix(in srgb,var(--good) 14%,var(--panel));border:1px solid var(--good)}
+.result.lose{background:color-mix(in srgb,var(--bad) 12%,var(--panel));border:1px solid var(--bad)}
+.result .ans{font:800 1.3rem var(--f-display);display:block;margin-top:2px;overflow-wrap:anywhere}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
+.opts label{display:flex;gap:8px;align-items:center}
+.lib{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.lib li{display:flex;gap:8px;align-items:center;min-width:0}
+.lib .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.92rem}
+.hint{font-size:.85rem;color:var(--muted);margin:0}
+.msg{font-size:.85rem;color:var(--bad);margin:0}
+.tag{font:500 .7rem var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Zenekitaláló</h1>
+    <div class="stats" aria-live="polite">
+      <div><b id="sScore">0</b>pont</div>
+      <div><b id="sSolved">0/0</b>kitalálva</div>
+      <div><b id="sStreak">0</b>sorozat</div>
+    </div>
+  </header>
+
+  <section class="panel" aria-label="Játék">
+    <div class="ytbox"><div id="yt"></div><div class="cover" id="cover">Találd ki, melyik dal ez</div></div>
+    <div class="stages" id="stages" aria-hidden="true"></div>
+    <div class="player">
+      <button class="play" id="play" aria-label="Részlet lejátszása" disabled><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+      <div class="pinfo">
+        <div class="big" id="clipLabel">Betöltés</div>
+        <div class="sub" id="clipSub">A YouTube lejátszó indul</div>
+      </div>
+    </div>
+    <ol class="slots" id="slots"></ol>
+    <div id="controls" class="row">
+      <div class="guess">
+        <input type="text" id="guess" placeholder="Melyik dal ez?" autocomplete="off" autocapitalize="off" aria-label="Dal címe">
+        <div class="sugg" id="sugg" hidden></div>
+      </div>
+      <button class="btn primary" id="btnGuess">Tippelek</button>
+      <button class="btn" id="btnSkip">Kihagyom</button>
+    </div>
+    <div id="result" hidden></div>
+    <div class="row">
+      <button class="btn" id="btnReveal">Felfedés</button>
+      <button class="btn" id="btnNext" hidden>Következő dal</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="rnd" checked> Véletlen kezdőpont a dalban</label>
+    </div>
+    <p class="msg" id="err" hidden></p>
+  </section>
+
+  <section class="panel" aria-label="Dallista">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2>Dallista <span class="tag" id="libCount"></span></h2>
+    </div>
+    <ul class="lib" id="lib"></ul>
+    <form id="addForm" class="row" style="flex-direction:column">
+      <input type="text" id="addUrl" placeholder="YouTube link beillesztése" aria-label="YouTube link" inputmode="url" autocomplete="off">
+      <input type="text" id="addTitle" placeholder="Előadó - Cím" aria-label="Előadó és cím" autocomplete="off">
+      <button class="btn" type="submit">Dal hozzáadása</button>
+    </form>
+    <p class="hint">A dalok listája ezen a telefonon marad elmentve. A cím mezőbe azt írd, amit a játékosoknak ki kell találniuk, például „Queen - Bohemian Rhapsody”. Elég lesz csak a címet beírni is a tippnél.</p>
+    <button class="btn small" id="btnReset" style="align-self:flex-start">Alaplista visszaállítása</button>
+  </section>
+</div>
+
+<script>
+const STAGES=[1,3,5,10,15,30];
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)|\[.*?\]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+
+const DEFAULTS=[
+  {id:'dQw4w9WgXcQ',a:'Rick Astley',t:'Never Gonna Give You Up'},
+  {id:'fJ9rUzIMcZQ',a:'Queen',t:'Bohemian Rhapsody'},
+  {id:'hTWKbfoikeg',a:'Nirvana',t:'Smells Like Teen Spirit'},
+  {id:'Zi_XLOBDo_Y',a:'Michael Jackson',t:'Billie Jean'},
+  {id:'FTQbiNvZqaY',a:'Toto',t:'Africa'},
+  {id:'djV11Xbc914',a:'a-ha',t:'Take On Me'},
+  {id:'1w7OgIMMRc4',a:"Guns N' Roses",t:"Sweet Child O' Mine"},
+  {id:'bx1Bh8ZvH84',a:'Oasis',t:'Wonderwall'},
+  {id:'OPf0YbXqDm0',a:'Mark Ronson ft. Bruno Mars',t:'Uptown Funk'},
+  {id:'JGwWNGJdvx8',a:'Ed Sheeran',t:'Shape of You'},
+  {id:'4NRXx6U8ABQ',a:'The Weeknd',t:'Blinding Lights'},
+  {id:'kJQP7kiw5Fk',a:'Luis Fonsi',t:'Despacito'},
+  {id:'9bZkp7q19f0',a:'PSY',t:'Gangnam Style'},
+  {id:'sOnqjkJTMaA',a:'Michael Jackson',t:'Thriller'}
+];
+let songs=load();
+function load(){try{const r=JSON.parse(localStorage.getItem('zk-songs'));if(Array.isArray(r)&&r.length)return r}catch(e){}return DEFAULTS.slice()}
+function save(){try{localStorage.setItem('zk-songs',JSON.stringify(songs))}catch(e){}}
+const full=s=>s.a?s.a+' - '+s.t:s.t;
+
+let yt=null, ytReady=false, round=null, timer=null, raf=0, playing=false, t0=0;
+let score=0, solved=0, played=0, streak=0;
+
+/* --- YouTube lejátszó --- */
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady=()=>{
+  yt=new YT.Player('yt',{playerVars:{controls:0,disablekb:1,fs:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3},
+    events:{onReady:()=>{ytReady=true;newRound()},onStateChange:onState,onError:onErr}});
+};
+function onState(e){
+  if(e.data===1&&round&&round.armed){round.armed=false;startClock()}
+}
+function onErr(){
+  $('err').hidden=false;$('err').textContent='Ez a videó nem játszható be (letiltották vagy törölték), másik dalt választottam.';
+  if(round){songs=songs.filter(s=>s!==round.song);save();if(!songs.length){songs=DEFAULTS.slice()}}
+  newRound(true);
+}
+function stopPlayback(){
+  clearTimeout(timer);cancelAnimationFrame(raf);playing=false;
+  try{yt&&ytReady&&yt.pauseVideo()}catch(e){}
+  $('playIcon').innerHTML='<path d="M7 4.5v15l13-7.5z"/>';
+  document.querySelectorAll('.stage .fill').forEach(f=>f.style.width='0');
+}
+function startClock(){
+  const len=STAGES[round.stage];playing=true;t0=performance.now();
+  $('playIcon').innerHTML='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  timer=setTimeout(()=>{stopPlayback();$('clipSub').textContent='Lejátszva: '+len+' mp'},len*1000);
+  const fill=document.querySelectorAll('.stage')[round.stage].querySelector('.fill');
+  const tick=()=>{if(!playing)return;const p=Math.min(1,(performance.now()-t0)/(len*1000));fill.style.width=(p*100)+'%';
+    $('clipSub').textContent=(p*len).toFixed(1)+' / '+len+' mp';raf=requestAnimationFrame(tick)};tick();
+}
+function play(){
+  if(!round||!ytReady)return;
+  if(playing){stopPlayback();return}
+  stopPlayback();
+  if(round.start==null){
+    const d=yt.getDuration();
+    round.start=($('rnd').checked&&d>40)?Math.floor(Math.random()*(d-36)):0;
+  }
+  round.armed=true;
+  yt.seekTo(round.start,true);
+  yt.playVideo();
+  $('clipSub').textContent='Betöltés…';
+}
+
+/* --- játékmenet --- */
+function newRound(silent){
+  stopPlayback();
+  if(!silent)$('err').hidden=true;
+  let pool=songs.filter(s=>!round||s!==round.song);if(!pool.length)pool=songs;
+  const song=pool[Math.floor(Math.random()*pool.length)];
+  round={song,start:null,stage:0,guesses:[],done:false,won:false,armed:false};
+  if(ytReady)yt.cueVideoById(song.id);
+  $('cover').classList.remove('off');
+  $('guess').value='';hideSugg();render();
+}
+function accepted(s){
+  const a=[norm(full(s)),norm(s.t)];
+  if(s.a)a.push(norm(s.a+' '+s.t));
+  return a;
+}
+function finish(won){
+  round.done=true;round.won=won;played++;
+  if(won){solved++;streak++;score+=STAGES.length-round.stage}else streak=0;
+  stopPlayback();$('cover').classList.add('off');render();
+}
+function advance(entry){
+  round.guesses.push(entry);
+  if(round.stage>=STAGES.length-1){finish(false);return}
+  round.stage++;render();play();
+}
+function submitGuess(text){
+  if(!round||round.done)return;text=(text||'').trim();if(!text)return;
+  if(accepted(round.song).includes(norm(text))){round.guesses.push({t:text,k:'right'});finish(true)}
+  else{$('guess').value='';hideSugg();advance({t:text,k:'wrong'})}
+}
+function skip(){if(!round||round.done)return;advance({t:'Kihagyva',k:'skip'})}
+function reveal(){if(!round||round.done)return;finish(false)}
+
+function render(){
+  $('sScore').textContent=score;$('sSolved').textContent=solved+'/'+played;$('sStreak').textContent=streak;
+  $('libCount').textContent=songs.length+' dal';
+  const st=$('stages');st.innerHTML='';
+  STAGES.forEach((s,i)=>{
+    const d=document.createElement('div');
+    d.className='stage'+(round&&(i<=round.stage||round.done)?' open':'')+(round&&!round.done&&i===round.stage?' cur':'');
+    d.style.flex=String(Math.max(1,Math.sqrt(s)));
+    d.innerHTML='<div class="fill"></div><span>'+s+'</span>';st.appendChild(d);
+  });
+  $('play').disabled=!(round&&ytReady&&!round.done);
+  if(round){
+    $('clipLabel').textContent=STAGES[round.stage]+' másodperc';
+    if(!playing)$('clipSub').textContent=round.done?'Vége ennél a dalnál':'Nyomd meg a lejátszást';
+  }
+  const sl=$('slots');sl.innerHTML='';
+  for(let i=0;i<STAGES.length;i++){
+    const g=round&&round.guesses[i];
+    const li=document.createElement('li');li.className=g?g.k:'';
+    li.innerHTML='<span class="n">'+STAGES[i]+'″</span><span class="t">'+(g?esc(g.t):'')+'</span>';sl.appendChild(li);
+  }
+  const done=round&&round.done;
+  $('controls').hidden=!round||done;
+  $('btnReveal').hidden=!round||done;
+  $('btnNext').hidden=!done;
+  if(round&&!done){const n=STAGES[round.stage+1];$('btnSkip').textContent=n?('Kihagyom (+'+(n-STAGES[round.stage])+' mp)'):'Kihagyom'}
+  const r=$('result');
+  if(done){r.hidden=false;r.className='result '+(round.won?'win':'lose');
+    r.innerHTML=(round.won?'Eltaláltad, '+(STAGES.length-round.stage)+' pont.':'Nem sikerült. Ez volt:')+'<span class="ans">'+esc(full(round.song))+'</span>'}
+  else r.hidden=true;
+  renderLib();
+}
+
+function hideSugg(){$('sugg').hidden=true}
+function showSugg(){
+  const q=norm($('guess').value),box=$('sugg');
+  if(!q){hideSugg();return}
+  const m=songs.filter(s=>norm(full(s)).includes(q)).slice(0,6);
+  if(!m.length){hideSugg();return}
+  box.innerHTML='';
+  m.forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=full(s);
+    b.addEventListener('pointerdown',e=>{e.preventDefault();submitGuess(full(s))});box.appendChild(b)});
+  box.hidden=false;
+}
+
+function renderLib(){
+  const ul=$('lib');ul.innerHTML='';
+  songs.forEach(s=>{
+    const li=document.createElement('li');
+    const nm=document.createElement('span');nm.className='nm';nm.textContent=full(s);
+    const rm=document.createElement('button');rm.className='btn small';rm.textContent='Törlés';rm.setAttribute('aria-label',full(s)+' törlése');
+    rm.onclick=()=>{if(songs.length<=1)return;songs=songs.filter(x=>x!==s);save();if(round&&round.song===s)newRound();else render()};
+    li.append(nm,rm);ul.appendChild(li);
+  });
+}
+function ytId(u){const m=u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u.trim())?u.trim():null)}
+$('addUrl').addEventListener('change',async()=>{
+  const id=ytId($('addUrl').value);if(!id||$('addTitle').value)return;
+  try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
+    const j=await r.json();if(j.title&&!$('addTitle').value)$('addTitle').value=j.title.replace(/\s*[\(\[].*?(official|video|lyrics|audio|hd|4k).*?[\)\]]/ig,'').trim()}catch(e){}
+});
+$('addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const id=ytId($('addUrl').value);const raw=$('addTitle').value.trim();
+  if(!id||!raw){$('err').hidden=false;$('err').textContent='Adj meg egy YouTube linket és egy címet.';return}
+  $('err').hidden=true;
+  const i=raw.indexOf(' - ');
+  songs.push(i>0?{id,a:raw.slice(0,i).trim(),t:raw.slice(i+3).trim()}:{id,a:'',t:raw});
+  save();$('addUrl').value='';$('addTitle').value='';render();
+});
+$('btnReset').onclick=()=>{songs=DEFAULTS.slice();save();newRound()};
+
+$('play').onclick=play;
+$('btnGuess').onclick=()=>submitGuess($('guess').value);
+$('btnSkip').onclick=skip;
+$('btnReveal').onclick=reveal;
+$('btnNext').onclick=()=>newRound();
+$('guess').addEventListener('input',showSugg);
+$('guess').addEventListener('blur',()=>setTimeout(hideSugg,150));
+$('guess').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitGuess($('guess').value)}});
+render();
+</script>
+</body>
+</html>
